@@ -1,0 +1,544 @@
+﻿
+<style>
+
+    .mr-page1-section {
+        margin-bottom: 24px;
+    }
+
+    .mr-page1-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 15px;
+    }
+
+    .mr-label-upload {
+        border: 2px dashed #cbd5e1;
+        border-radius: 8px;
+        background: #f8fafc;
+        min-height: 220px;
+        padding: 30px;
+        text-align: center;
+    }
+
+    .mr-label-upload-icon {
+        font-size: 42px;
+        color: #94a3b8;
+    }
+
+    .mr-label-preview {
+        max-width: 100%;
+        max-height: 350px;
+        object-fit: contain;
+        margin: 15px auto;
+    }
+
+    .mr-signature-box {
+        padding: 20px 10px;
+        text-align: center;
+    }
+
+    .mr-signature-line {
+        border-bottom: 1px solid #64748b;
+        height: 35px;
+        margin-bottom: 8px;
+    }
+
+    .mr-signature-title {
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .mr-signature-caption {
+        font-size: 11px;
+        color: #64748b;
+    }
+
+</style>
+
+
+<!-- PAGE 1 HEADER -->
+
+<div class="d-flex justify-content-between
+            align-items-center mb-4">
+
+    <div>
+
+        <h5 class="fw-bold mb-1">
+            Page 1 — Product &amp; Batch Information
+        </h5>
+
+        <small class="text-muted">
+            Common Manufacturing Record Template
+        </small>
+
+    </div>
+
+    <span class="badge bg-light text-dark border">
+        Common Page
+    </span>
+
+</div>
+
+<hr />
+
+
+<!-- PRODUCT SPECIFICATIONS -->
+
+<div class="mr-page1-section">
+
+    <div class="mr-page1-title">
+
+        <i class="bi bi-box-seam me-2"></i>
+        Product Specifications
+
+    </div>
+
+    <div class="row g-3">
+
+        <!-- BATCH SIZE -->
+
+        <div class="col-lg-4 col-md-6">
+
+            <label class="form-label" for="mrBatchSize">
+                Batch Size
+            </label>
+
+            <input type="text"
+                   id="mrBatchSize"
+                   class="form-control"
+                   placeholder="e.g. 100 kg" />
+
+        </div>
+
+
+        <!-- PACKAGING SIZE -->
+
+        <div class="col-lg-4 col-md-6">
+
+            <label class="form-label" for="mrPackagingSize">
+                Packaging Size
+            </label>
+
+            <input type="text"
+                   id="mrPackagingSize"
+                   class="form-control"
+                   placeholder="e.g. 1 kg / pouch" />
+
+        </div>
+
+
+        <!-- STATION -->
+
+        <div class="col-lg-4 col-md-6">
+
+            <label class="form-label" for="mrStation">
+                Station
+            </label>
+
+            <input type="text"
+                   id="mrStation"
+                   class="form-control"
+                   placeholder="Enter station" />
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<hr />
+
+
+<!-- BATCH INFORMATION -->
+
+<div class="mr-page1-section">
+
+    <div class="mr-page1-title mb-1">
+
+        <i class="bi bi-calendar-event me-2"></i>
+        Batch Information
+
+    </div>
+
+    <div class="text-muted small mb-3">
+
+        These fields will be completed when generating
+        a Manufacturing Record for a production batch.
+
+    </div>
+
+    <div class="row g-3">
+
+        <div class="col-lg-6">
+
+            <label class="form-label">
+                Date Scheduled
+            </label>
+
+            <input type="date"
+                   id="mrDateScheduled"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+
+        <div class="col-lg-6">
+
+            <label class="form-label">
+                Lot No.
+            </label>
+
+            <input type="text"
+                   id="mrLotNo"
+                   class="form-control"
+                   placeholder="Assigned per batch"
+                   disabled />
+
+        </div>
+
+
+        <div class="col-lg-6">
+
+            <label class="form-label">
+                Manufacturing Date
+            </label>
+
+            <input type="date"
+                   id="mrManufacturingDate"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+
+        <div class="col-lg-6">
+
+            <label class="form-label">
+                Expiration Date
+            </label>
+
+            <input type="date"
+                   id="mrExpirationDate"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<hr />
+
+
+@* <!-- SAMPLE LABEL -->
+
+<div class="mr-page1-section">
+
+    <div class="mr-page1-title">
+
+        <i class="bi bi-image me-2"></i>
+        Sample Label
+
+    </div>
+
+    <div class="mr-label-upload">
+
+        <div id="mrLabelPlaceholder">
+
+            <i class="bi bi-image mr-label-upload-icon"></i>
+
+            <h6 class="fw-semibold mt-3">
+                Sample Label Attachment
+            </h6>
+
+            <p class="text-muted small">
+
+                Optional image of the product label.
+
+            </p>
+
+        </div>
+
+
+        <!-- IMAGE PREVIEW -->
+
+        <img id="mrSampleLabelPreview"
+             class="mr-label-preview d-none"
+             alt="Sample Label" />
+
+
+        <!-- FILE INPUT -->
+
+        <input type="file"
+               id="mrSampleLabel"
+               accept="image/png,image/jpeg"
+               class="d-none"
+               onchange="previewMrSampleLabel(this)" />
+
+
+        <!-- UPLOAD BUTTON -->
+
+        <label for="mrSampleLabel"
+               class="btn btn-outline-primary">
+
+            <i class="bi bi-upload me-1"></i>
+            Choose Image
+
+        </label>
+
+
+        <!-- REMOVE BUTTON -->
+
+        <button type="button"
+                id="btnRemoveMrLabel"
+                class="btn btn-outline-danger d-none"
+                onclick="removeMrSampleLabel()">
+
+            <i class="bi bi-trash me-1"></i>
+            Remove
+
+        </button>
+
+        <div class="text-muted small mt-3">
+
+            PNG or JPG. Maximum 5 MB.
+
+        </div>
+
+    </div>
+
+    <div class="text-muted small mt-2">
+
+        <i class="bi bi-info-circle me-1"></i>
+
+        Attached coded sample label at the back of
+        page 1 and 2 if necessary.
+
+    </div>
+
+</div>
+
+
+<hr /> *@
+
+
+<!-- SIGNATURE AREAS -->
+
+@* <div class="mr-page1-section mb-0">
+
+    <div class="mr-page1-title mb-1">
+
+        <i class="bi bi-pen me-2"></i>
+        Signature Areas
+
+    </div>
+
+    <div class="text-muted small">
+
+        Signature spaces will remain blank on the
+        printed Manufacturing Record.
+
+    </div>
+
+
+    <!-- LINE LEADER AND QC INSPECTOR -->
+
+    <div class="row g-3">
+
+        <div class="col-md-6">
+
+            <div class="mr-signature-box">
+
+                <div class="mr-signature-line"></div>
+
+                <div class="mr-signature-title">
+                    Line Leader
+                </div>
+
+                <div class="mr-signature-caption">
+                    Signature Over Printed Name/Date
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-6">
+
+            <div class="mr-signature-box">
+
+                <div class="mr-signature-line"></div>
+
+                <div class="mr-signature-title">
+                    QC Inspector
+                </div>
+
+                <div class="mr-signature-caption">
+                    Signature Over Printed Name/Date
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- PREPARED / CHECKED / APPROVED -->
+
+    <div class="row g-3">
+
+        <div class="col-md-4">
+
+            <div class="mr-signature-box">
+
+                <div class="mr-signature-line"></div>
+
+                <div class="mr-signature-title">
+                    MR Prepared By:
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-4">
+
+            <div class="mr-signature-box">
+
+                <div class="mr-signature-line"></div>
+
+                <div class="mr-signature-title">
+                    MR Checked By:
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-4">
+
+            <div class="mr-signature-box">
+
+                <div class="mr-signature-line"></div>
+
+                <div class="mr-signature-title">
+                    MR Approved By:
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div> *@
+
+
+<script>
+
+    // ==========================================
+    // SAMPLE LABEL IMAGE PREVIEW
+    // ==========================================
+
+    let mrSampleLabelReader = null;
+
+    function previewMrSampleLabel(input) {
+
+        const file = input.files[0];
+
+        if (!file)
+            return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+
+            alert("Please select a PNG or JPG image.");
+
+            removeMrSampleLabel();
+
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+
+            alert("Maximum image size is 5 MB.");
+
+            removeMrSampleLabel();
+
+            return;
+        }
+
+        if (mrSampleLabelReader &&
+            mrSampleLabelReader.readyState === 1) {
+
+            mrSampleLabelReader.abort();
+        }
+
+        const reader = new FileReader();
+
+        mrSampleLabelReader = reader;
+
+        reader.onload = function (e) {
+
+            const preview = document.getElementById(
+                "mrSampleLabelPreview"
+            );
+
+            preview.src = e.target.result;
+
+            preview.classList.remove("d-none");
+
+            document.getElementById("mrLabelPlaceholder")
+                .classList.add("d-none");
+
+            document.getElementById("btnRemoveMrLabel")
+                .classList.remove("d-none");
+        };
+
+        reader.readAsDataURL(file);
+    }
+
+
+    // ==========================================
+    // REMOVE SAMPLE LABEL
+    // ==========================================
+
+    function removeMrSampleLabel() {
+
+        if (mrSampleLabelReader &&
+            mrSampleLabelReader.readyState === 1) {
+
+            mrSampleLabelReader.abort();
+        }
+
+        document.getElementById("mrSampleLabel").value = "";
+
+        const preview = document.getElementById(
+            "mrSampleLabelPreview"
+        );
+
+        preview.removeAttribute("src");
+
+        preview.classList.add("d-none");
+
+        document.getElementById("mrLabelPlaceholder")
+            .classList.remove("d-none");
+
+        document.getElementById("btnRemoveMrLabel")
+            .classList.add("d-none");
+    }
+
+</script>

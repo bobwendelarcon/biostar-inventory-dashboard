@@ -1,0 +1,959 @@
+﻿@{
+    ViewData["Title"] = "Manufacturing Record Master";
+}
+
+<style>
+    .mr-container {
+        padding: 20px 5px;
+    }
+
+    .mr-summary-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 20px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        height: 100%;
+    }
+
+    .mr-summary-card:hover {
+        border-color: #2563eb;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,.06);
+    }
+
+    .mr-summary-card.active {
+        border-color: #2563eb;
+        background: #eff6ff;
+    }
+
+    .mr-summary-label {
+        font-size: 13px;
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    .mr-summary-count {
+        font-size: 30px;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 8px 0;
+    }
+
+    .mr-summary-description {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .mr-panel {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 20px;
+    }
+
+    .mr-table thead th {
+        background: #f8fafc;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        padding: 14px 12px;
+    }
+
+    .mr-table tbody td {
+        padding: 14px 12px;
+        vertical-align: middle;
+        font-size: 13px;
+    }
+
+    .mr-number {
+        font-weight: 600;
+        color: #2563eb;
+    }
+
+    .mr-generic-name {
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .mr-brand-name {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 3px;
+    }
+
+    .mr-type {
+        display: inline-block;
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .mr-type-wsp {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .mr-type-ls {
+        background: #ede9fe;
+        color: #6d28d9;
+    }
+
+    .mr-type-bm {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .mr-type-fp {
+        background: #ffedd5;
+        color: #c2410c;
+    }
+
+    .mr-actions {
+        display: flex;
+        gap: 5px;
+        white-space: nowrap;
+    }
+
+    .mr-actions .btn {
+        font-size: 12px;
+    }
+</style>
+
+<div class="container-fluid mr-container">
+
+    <!-- PAGE HEADER -->
+    <div class="d-flex justify-content-between
+                align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+            <h3 class="fw-bold mb-1">
+                Manufacturing Record Master
+            </h3>
+
+            <div class="text-muted small">
+                Production / Manufacturing Record Master
+            </div>
+        </div>
+
+        <a href="@Url.Action("Create", "ManufacturingRecord")"
+           class="btn btn-primary">
+            + Create Manufacturing Record
+        </a>
+
+    </div>
+
+    <!-- SUMMARY CARDS -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-lg-3 col-md-6">
+            <div class="mr-summary-card"
+                 data-format="WSP"
+                 onclick="selectMrFormat('WSP')">
+
+                <div class="mr-summary-label">WSP</div>
+
+                <div class="mr-summary-count"
+                     id="countWsp">
+                    0
+                </div>
+
+                <div class="mr-summary-description">
+                    Water Soluble Powder
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="mr-summary-card"
+                 data-format="LS"
+                 onclick="selectMrFormat('LS')">
+
+                <div class="mr-summary-label">LS</div>
+
+                <div class="mr-summary-count"
+                     id="countLs">
+                    0
+                </div>
+
+                <div class="mr-summary-description">
+                    Liquid Solution
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="mr-summary-card"
+                 data-format="BM"
+                 onclick="selectMrFormat('BM')">
+
+                <div class="mr-summary-label">BM</div>
+
+                <div class="mr-summary-count"
+                     id="countBm">
+                    0
+                </div>
+
+                <div class="mr-summary-description">
+                    Base Mix
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="mr-summary-card"
+                 data-format="FP"
+                 onclick="selectMrFormat('FP')">
+
+                <div class="mr-summary-label">FP</div>
+
+                <div class="mr-summary-count"
+                     id="countFp">
+                    0
+                </div>
+
+                <div class="mr-summary-description">
+                    Feed Premix
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- RECORDS PANEL -->
+    <div class="mr-panel">
+
+        <!-- FILTERS -->
+        <div class="row g-3 mb-4">
+
+            <div class="col-lg-5">
+                <label class="form-label">Search</label>
+
+                <input type="text"
+                       id="searchMr"
+                       class="form-control"
+                       placeholder="MR No., Generic or Brand Name..."
+                       oninput="renderMrTable()" />
+            </div>
+
+            <div class="col-lg-3">
+                <label class="form-label">MR Format</label>
+
+                <select id="filterFormat"
+                        class="form-select"
+                        onchange="renderMrTable()">
+
+                    <option value="">All Formats</option>
+                    <option value="WSP">WSP</option>
+                    <option value="LS">Liquid Solution</option>
+                    <option value="BM">Base Mix</option>
+                    <option value="FP">Feed Premix</option>
+
+                </select>
+            </div>
+
+            <div class="col-lg-2">
+                <label class="form-label">Customer</label>
+
+                <select id="filterCustomer"
+                        class="form-select"
+                        onchange="renderMrTable()">
+
+                    <option value="">All Customers</option>
+
+                </select>
+            </div>
+
+            <div class="col-lg-2">
+                <label class="form-label">Status</label>
+                <select id="filterStatus"
+                        class="form-select"
+                        onchange="renderMrTable()">
+
+                    <option value="">All Status</option>
+
+                </select>
+            </div>
+
+        </div>
+
+        <!-- TABLE -->
+        <div class="table-responsive">
+
+            <table class="table table-hover mr-table">
+
+                <thead>
+                    <tr>
+                        <th>MR No.</th>
+                        <th>Generic / Brand Name</th>
+                        <th>Customer</th>
+                        <th>Format</th>
+                        <th>Batch Size</th>
+                        <th>Revision</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody id="mrTableBody">
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- FOOTER -->
+        <div class="d-flex justify-content-between
+                    align-items-center mt-3">
+
+            <small class="text-muted" id="recordCount">
+                Showing 0 records
+            </small>
+
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    onclick="resetMrFilters()">
+                Reset Filters
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+    // ==========================================
+    // MANUFACTURING RECORD DATA
+    // ==========================================
+
+    let mrRecords = [];
+
+    let mrIsLoading = false;
+
+    let mrLoadFailed = false;
+
+    const mrDataUrl =
+        '@Url.Action("GetList", "ManufacturingRecord")';
+
+    const mrCreateUrl =
+        '@Url.Action("Create", "ManufacturingRecord")';
+
+    const mrEditUrl =
+        '@Url.Action("Edit", "ManufacturingRecord")';
+
+    const mrPreviewUrl =
+        '@Url.Action("Preview", "ManufacturingRecord")';
+
+
+    // ==========================================
+    // LOAD MR MASTER LIST FROM API
+    // ==========================================
+
+    async function loadMrRecords() {
+
+        const tbody =
+            document.getElementById("mrTableBody");
+
+        const recordCount =
+            document.getElementById("recordCount");
+
+        mrIsLoading = true;
+        mrLoadFailed = false;
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8"
+                    class="text-center text-muted py-5">
+
+                    <div class="spinner-border spinner-border-sm
+                                text-primary me-2">
+                    </div>
+
+                    Loading Manufacturing Records...
+
+                </td>
+            </tr>
+        `;
+
+        recordCount.textContent = "Loading records...";
+
+        try {
+
+            const response = await fetch(mrDataUrl, {
+                method: "GET",
+                headers: {
+                    "Accept": "application/json"
+                },
+                cache: "no-store",
+                credentials: "same-origin"
+            });
+
+            if (!response.ok) {
+
+                if (response.status === 401) {
+                    throw new Error(
+                        "Your session has expired. Please log in again."
+                    );
+                }
+
+                if (response.status === 403) {
+                    throw new Error(
+                        "You do not have permission to view Manufacturing Records."
+                    );
+                }
+
+                throw new Error(
+                    "Unable to load Manufacturing Records."
+                );
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data)) {
+                throw new Error(
+                    "Invalid Manufacturing Record response."
+                );
+            }
+
+            mrRecords = data;
+
+            populateMrCustomerFilter();
+
+            populateMrStatusFilter();
+
+            updateMrSummary();
+
+            mrIsLoading = false;
+
+            renderMrTable();
+
+        } catch (error) {
+
+            console.error("MR LOAD ERROR:", error);
+
+            mrRecords = [];
+            mrIsLoading = false;
+            mrLoadFailed = true;
+
+            updateMrSummary();
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8"
+                        class="text-center py-5">
+
+                        <div class="text-danger mb-3">
+                            ${escapeMrHtml(error.message)}
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                onclick="loadMrRecords()">
+                            Retry
+                        </button>
+
+                    </td>
+                </tr>
+            `;
+
+            recordCount.textContent =
+                "Unable to load records.";
+
+        }
+    }
+
+
+    // ==========================================
+    // HTML ESCAPE
+    // ==========================================
+
+    function escapeMrHtml(value) {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+
+    // ==========================================
+    // CUSTOMER FILTER
+    // ==========================================
+
+    function populateMrCustomerFilter() {
+
+        const select =
+            document.getElementById("filterCustomer");
+
+        const selectedValue = select.value;
+
+        const customers = new Map();
+
+        mrRecords.forEach(record => {
+
+            if (record.customerId) {
+
+                customers.set(
+                    record.customerId,
+                    record.customerName || record.customerId
+                );
+            }
+        });
+
+        select.innerHTML = "";
+
+        select.add(
+            new Option("All Customers", "")
+        );
+
+        const sortedCustomers =
+            Array.from(customers.entries())
+                .sort((a, b) =>
+                    a[1].localeCompare(b[1])
+                );
+
+        sortedCustomers.forEach(([id, name]) => {
+
+            select.add(
+                new Option(name, id)
+            );
+        });
+
+        select.value = customers.has(selectedValue)
+            ? selectedValue
+            : "";
+    }
+
+
+    // ==========================================
+    // STATUS FILTER
+    // ==========================================
+
+    function populateMrStatusFilter() {
+
+        const select =
+            document.getElementById("filterStatus");
+
+        const selectedValue = select.value;
+
+        const statuses = [
+            ...new Set(
+                mrRecords
+                    .map(x =>
+                        String(x.status || "").toUpperCase()
+                    )
+                    .filter(x => x !== "")
+            )
+        ].sort();
+
+        select.innerHTML = "";
+
+        select.add(
+            new Option("All Status", "")
+        );
+
+        statuses.forEach(status => {
+
+            select.add(
+                new Option(
+                    formatMrStatus(status),
+                    status
+                )
+            );
+        });
+
+        select.value = statuses.includes(selectedValue)
+            ? selectedValue
+            : "";
+    }
+
+
+    // ==========================================
+    // FORMAT STATUS LABEL
+    // ==========================================
+
+    function formatMrStatus(status) {
+
+        if (!status) {
+            return "Unknown";
+        }
+
+        return String(status)
+            .replace(/_/g, " ")
+            .toLowerCase()
+            .replace(/\b\w/g, x => x.toUpperCase());
+    }
+
+
+    // ==========================================
+    // SUMMARY COUNTS
+    // ==========================================
+
+    function updateMrSummary() {
+
+        const countFormat = format =>
+            mrRecords.filter(x =>
+                String(x.templateType || "")
+                    .toUpperCase() === format
+            ).length;
+
+        document.getElementById("countWsp").textContent =
+            mrLoadFailed ? "-" : countFormat("WSP");
+
+        document.getElementById("countLs").textContent =
+            mrLoadFailed ? "-" : countFormat("LS");
+
+        document.getElementById("countBm").textContent =
+            mrLoadFailed ? "-" : countFormat("BM");
+
+        document.getElementById("countFp").textContent =
+            mrLoadFailed ? "-" : countFormat("FP");
+    }
+
+
+    // ==========================================
+    // SELECT FORMAT FROM SUMMARY CARD
+    // ==========================================
+
+    function selectMrFormat(format) {
+
+        const filter =
+            document.getElementById("filterFormat");
+
+        filter.value =
+            filter.value === format ? "" : format;
+
+        renderMrTable();
+    }
+
+
+    // ==========================================
+    // FORMAT BATCH SIZE
+    // ==========================================
+
+    function formatMrBatchSize(record) {
+
+        if (record.batchSize === null ||
+            record.batchSize === undefined) {
+
+            return "—";
+        }
+
+        const quantity = Number(record.batchSize);
+
+        if (!Number.isFinite(quantity)) {
+            return "—";
+        }
+
+        const formatted = quantity.toLocaleString(
+            "en-US",
+            {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 4
+            }
+        );
+
+        return `${formatted} ${record.batchUom || ""}`.trim();
+    }
+
+
+    // ==========================================
+    // STATUS BADGE
+    // ==========================================
+
+    function getMrStatusClass(status) {
+
+        switch (String(status || "").toUpperCase()) {
+
+            case "APPROVED":
+                return "bg-success";
+
+            case "DRAFT":
+                return "bg-warning text-dark";
+
+            case "SUBMITTED":
+                return "bg-info text-dark";
+
+            case "REJECTED":
+                return "bg-danger";
+
+            case "ARCHIVED":
+                return "bg-secondary";
+
+            default:
+                return "bg-secondary";
+        }
+    }
+
+
+    // ==========================================
+    // RENDER MR TABLE
+    // ==========================================
+
+    function renderMrTable() {
+
+        if (mrIsLoading || mrLoadFailed) {
+            return;
+        }
+
+        const search = document
+            .getElementById("searchMr")
+            .value.trim().toLowerCase();
+
+        const format = document
+            .getElementById("filterFormat").value;
+
+        const customer = document
+            .getElementById("filterCustomer").value;
+
+        const status = document
+            .getElementById("filterStatus").value;
+
+
+        const filtered = mrRecords.filter(record => {
+
+            const searchText = [
+                record.mrNo,
+                record.productId,
+                record.genericName,
+                record.brandName,
+                record.customerName
+            ].join(" ").toLowerCase();
+
+            const recordFormat =
+                String(record.templateType || "")
+                    .toUpperCase();
+
+            const recordStatus =
+                String(record.status || "")
+                    .toUpperCase();
+
+            return (!search ||
+                    searchText.includes(search))
+
+                && (!format ||
+                    recordFormat === format)
+
+                && (!customer ||
+                    record.customerId === customer)
+
+                && (!status ||
+                    recordStatus === status);
+        });
+
+
+        // Highlight selected summary card
+
+        document.querySelectorAll(".mr-summary-card")
+            .forEach(card => {
+
+                card.classList.toggle(
+                    "active",
+                    card.dataset.format === format
+                );
+            });
+
+
+        const tbody =
+            document.getElementById("mrTableBody");
+
+        if (filtered.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8"
+                        class="text-center text-muted py-5">
+
+                        No Manufacturing Records found.
+
+                    </td>
+                </tr>
+            `;
+
+        } else {
+
+            tbody.innerHTML = filtered.map(record => {
+
+                const mrId = Number(record.mrId);
+
+                const validId =
+                    Number.isSafeInteger(mrId) && mrId > 0;
+
+                const recordFormat =
+                    String(record.templateType || "")
+                        .toUpperCase();
+
+                const recordStatus =
+                    String(record.status || "")
+                        .toUpperCase();
+
+                const formatClass =
+                    ["WSP", "LS", "BM", "FP"]
+                        .includes(recordFormat)
+                        ? `mr-type-${recordFormat.toLowerCase()}`
+                        : "bg-light text-dark";
+
+                const statusClass =
+                    getMrStatusClass(recordStatus);
+
+                const canEdit =
+                    validId &&
+                    recordStatus === "DRAFT" &&
+                    record.isActive !== false;
+
+                const revision =
+                    String(record.revisionNo ?? 1)
+                        .padStart(2, "0");
+
+                const editButton = canEdit
+                    ? `
+                        <a class="btn btn-sm
+                                  btn-outline-primary"
+                           href="${mrEditUrl}?id=${mrId}">
+                            Edit
+                        </a>
+                    `
+                    : `
+                        <button type="button"
+                                class="btn btn-sm
+                                       btn-outline-primary"
+                                disabled>
+                            Edit
+                        </button>
+                    `;
+
+                return `
+                    <tr>
+
+                        <td>
+                            <span class="mr-number">
+                                ${escapeMrHtml(record.mrNo)}
+                            </span>
+                        </td>
+
+                        <td>
+                            <div class="mr-generic-name">
+                                ${escapeMrHtml(record.genericName)}
+                            </div>
+
+                            <div class="mr-brand-name">
+                                ${escapeMrHtml(record.brandName)}
+                            </div>
+                        </td>
+
+                        <td>
+                            ${escapeMrHtml(
+                                record.customerName ||
+                                record.customerId ||
+                                "—"
+                            )}
+                        </td>
+
+                        <td>
+                            <span class="mr-type ${formatClass}">
+                                ${escapeMrHtml(recordFormat)}
+                            </span>
+                        </td>
+
+                        <td>
+                            ${escapeMrHtml(
+                                formatMrBatchSize(record)
+                            )}
+                        </td>
+
+                        <td>
+                            Rev. ${escapeMrHtml(revision)}
+                        </td>
+
+                        <td>
+                            <span class="badge ${statusClass}">
+                                ${escapeMrHtml(
+                                    formatMrStatus(recordStatus)
+                                )}
+                            </span>
+                        </td>
+
+                        <td>
+                            <div class="mr-actions">
+
+                                ${validId ? `
+                                    <a class="btn btn-sm
+                                              btn-outline-secondary"
+                                       href="${mrPreviewUrl}?id=${mrId}">
+                                        View
+                                    </a>
+                                ` : ""}
+
+                                ${editButton}
+
+                                <button type="button"
+                                        class="btn btn-sm
+                                               btn-outline-dark"
+                                        disabled
+                                        title="Copy functionality coming later">
+                                    Copy
+                                </button>
+
+                                <button type="button"
+                                        class="btn btn-sm
+                                               btn-outline-success"
+                                        disabled
+                                        title="Print functionality coming later">
+                                    Print
+                                </button>
+
+                            </div>
+                        </td>
+
+                    </tr>
+                `;
+
+            }).join("");
+        }
+
+
+        document.getElementById("recordCount").textContent =
+            `Showing ${filtered.length} of ${mrRecords.length} records`;
+    }
+
+
+    // ==========================================
+    // RESET FILTERS
+    // ==========================================
+
+    function resetMrFilters() {
+
+        document.getElementById("searchMr").value = "";
+
+        document.getElementById("filterFormat").value = "";
+
+        document.getElementById("filterCustomer").value = "";
+
+        document.getElementById("filterStatus").value = "";
+
+        renderMrTable();
+    }
+
+
+    // ==========================================
+    // INITIALIZE
+    // ==========================================
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        function () {
+
+            loadMrRecords();
+
+        }
+    );
+
+</script>

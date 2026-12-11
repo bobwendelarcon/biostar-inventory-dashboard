@@ -37,7 +37,8 @@
         HasAccess("DSP_DELIVERY_CHECKLIST");
 
     var canProduction =
-        HasAccess("PRD_PRODUCT_TO_PRODUCE");
+     HasAccess("PRD_PRODUCT_TO_PRODUCE") ||
+     HasAccess("PRD_MANUFACTURING_RECORD");
 
     var canFinishedGoodsInventory =
         HasAccess("FG_STOCK_OVERVIEW") ||
@@ -109,7 +110,9 @@
     var isReceivingOpen = currentController == "ManualStockIn";
     var isPlanningOpen = currentController == "DailyOrder";
     var isDispatchOpen = currentController == "DeliveryChecklist";
-    var isProductionOpen = currentController == "ProductToProduce";
+    var isProductionOpen =
+     currentController == "ProductToProduce" ||
+     currentController == "ManufacturingRecord";
     var isInventoryOpen =
         currentController == "StockOverview" ||
         currentController == "Inventory" ||
@@ -301,6 +304,7 @@
         }
 
 
+
         @* =========================================================
    PRODUCTION
    ========================================================= *@
@@ -326,6 +330,8 @@
 
                     <ul class="nav flex-column ms-3 mt-1">
 
+                        @* PRODUCT TO PRODUCE *@
+
                         @if (HasAccess("PRD_PRODUCT_TO_PRODUCE"))
                         {
                             <li>
@@ -334,6 +340,23 @@
                                    asp-action="Index">
 
                                     <span>Product to Produce</span>
+
+                                </a>
+                            </li>
+                        }
+
+
+                        @* MANUFACTURING RECORD MASTER *@
+
+                        @if (HasAccess("PRD_MANUFACTURING_RECORD"))
+                        {
+                            <li>
+                                <a class="nav-link @(currentController == "ManufacturingRecord" ? "active fw-bold" : "")"
+                                   asp-controller="ManufacturingRecord"
+                                   asp-action="Index">
+
+                                    <span>Manufacturing Record Master</span>
+
                                 </a>
                             </li>
                         }
@@ -344,11 +367,6 @@
 
             </li>
         }
-
-
-        @* =========================================================
-   FINISHED GOODS INVENTORY
-   ========================================================= *@
 
         @if (canFinishedGoodsInventory)
         {

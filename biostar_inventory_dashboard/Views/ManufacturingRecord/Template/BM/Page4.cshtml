@@ -1,0 +1,1134 @@
+﻿
+<style>
+    .mr-bm4-section {
+        margin-bottom: 25px;
+    }
+
+    .mr-bm4-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .mr-bm4-table thead th {
+        background: #f8fafc;
+        font-size: 13px;
+        font-weight: 600;
+        color: #475569;
+        vertical-align: middle;
+    }
+
+    .mr-bm4-table tbody td {
+        vertical-align: middle;
+        padding: 8px;
+        font-size: 13px;
+    }
+
+    .mr-bm4-table .form-control,
+    .mr-bm4-table .form-select {
+        font-size: 13px;
+    }
+
+    .mr-bm4-table textarea {
+        min-height: 55px;
+        resize: vertical;
+    }
+
+    .mr-bm4-readonly {
+        background: #e9ecef;
+    }
+
+    .mr-bm4-panel {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 15px;
+    }
+
+    .mr-bm4-row-number {
+        width: 45px;
+        text-align: center;
+        color: #64748b;
+    }
+</style>
+
+
+<!-- ==========================================
+     PAGE 4 HEADER
+     ========================================== -->
+
+<div class="d-flex justify-content-between
+            align-items-center mb-4">
+
+    <div>
+        <h5 class="fw-bold mb-1">
+            Page 4 — Batch Processing Record
+        </h5>
+
+        <small class="text-muted">
+            Base Mix Manufacturing Record Template
+        </small>
+    </div>
+
+    <span class="badge bg-light text-dark border">
+        BM Format
+    </span>
+
+</div>
+
+<hr />
+
+
+<!-- ==========================================
+     PROCESSING PROCEDURE
+     ========================================== -->
+
+<div class="mr-bm4-section">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-2">
+
+        <div class="mr-bm4-title">
+            <i class="bi bi-list-check me-2"></i>
+            Processing Procedure
+        </div>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-primary"
+                onclick="addBmProcessingInstruction()">
+
+            <i class="bi bi-plus-lg me-1"></i>
+            Add Instruction
+
+        </button>
+
+    </div>
+
+    <div class="text-muted small mb-3">
+        Define the standard preparation and processing
+        instructions for this formulation.
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered
+                      mr-bm4-table mb-0">
+
+            <thead>
+                <tr>
+                    <th style="width:45px;">No.</th>
+                    <th>Instructions</th>
+                    <th style="width:50px;"></th>
+                </tr>
+            </thead>
+
+            <tbody id="bmProcessingInstructionBody">
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<hr />
+
+
+<!-- ==========================================
+     RAW MATERIALS FROM PAGE 2
+     ========================================== -->
+
+<div class="mr-bm4-section">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-2">
+
+        <div class="mr-bm4-title">
+            <i class="bi bi-box-seam me-2"></i>
+            Raw Materials Processing Record
+        </div>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-primary"
+                onclick="syncBmProcessingMaterials()">
+
+            <i class="bi bi-arrow-clockwise me-1"></i>
+            Refresh Formulation
+
+        </button>
+
+    </div>
+
+    <div class="text-muted small mb-3">
+        Raw materials and required quantities are
+        automatically inherited from Page 2.
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered
+                      mr-bm4-table mb-0">
+
+            <thead>
+
+                <tr>
+                    <th style="width:45px;">No.</th>
+                    <th>Raw Materials</th>
+
+                    <th class="text-end"
+                        style="width:140px;">
+                        Required Qty
+                    </th>
+
+                    <th style="width:80px;">
+                        UOM
+                    </th>
+
+                    <th style="width:150px;">
+                        Processing Weight
+                    </th>
+
+                    <th style="width:180px;">
+                        Remarks
+                    </th>
+                </tr>
+
+            </thead>
+
+            <tbody id="bmProcessingMaterialBody">
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <div class="mr-bm4-panel mt-3">
+
+        <div class="d-flex justify-content-between
+                    align-items-center">
+
+            <div>
+                <div class="fw-semibold">
+                    Total Formulation
+                </div>
+
+                <small class="text-muted">
+                    Automatically calculated from Page 2
+                </small>
+            </div>
+
+            <div id="bmProcessingTotal"
+                 class="fw-bold fs-5">
+
+                0.000 kg
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="text-muted small mt-2">
+
+        <i class="bi bi-lock me-1"></i>
+
+        Formulation quantities can only be modified
+        on Page 2. Processing weights and remarks
+        will be recorded during actual production.
+
+    </div>
+
+</div>
+
+<hr />
+
+
+<!-- ==========================================
+     LOADING PROCEDURE
+     ========================================== -->
+
+<div class="mr-bm4-section">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-2">
+
+        <div class="mr-bm4-title">
+            <i class="bi bi-list-ol me-2"></i>
+            Loading Procedure
+        </div>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-primary"
+                onclick="addBmLoadingInstruction()">
+
+            <i class="bi bi-plus-lg me-1"></i>
+            Add Instruction
+
+        </button>
+
+    </div>
+
+    <div class="text-muted small mb-3">
+
+        Define the standard sequence of loading
+        raw materials into the mixer.
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered
+                      mr-bm4-table mb-0">
+
+            <thead>
+                <tr>
+                    <th style="width:45px;">No.</th>
+                    <th>Instructions</th>
+
+                    <th style="width:150px;">
+                        Complied
+                    </th>
+
+                    <th style="width:220px;">
+                        Responsible
+                    </th>
+
+                    <th style="width:50px;"></th>
+                </tr>
+            </thead>
+
+            <tbody id="bmLoadingInstructionBody">
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<hr />
+
+
+<!-- ==========================================
+     PROCESSING CRITERIA
+     ========================================== -->
+
+<div class="mr-bm4-section">
+
+    <div class="mr-bm4-title mb-2">
+
+        <i class="bi bi-sliders me-2"></i>
+        Processing Criteria
+
+    </div>
+
+    <div class="text-muted small mb-3">
+
+        Define the standard equipment settings
+        and processing requirements for this product.
+
+    </div>
+
+    <div class="row g-3">
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Mixer Number
+            </label>
+
+            <input type="text"
+                   id="bmMixerNumber"
+                   class="form-control"
+                   placeholder="e.g. 1" />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Station
+            </label>
+
+            <input type="text"
+                   id="bmStation"
+                   class="form-control"
+                   placeholder="e.g. F2" />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Maximum Area Temperature (°C)
+            </label>
+
+            <input type="number"
+                   id="bmAreaTemperature"
+                   class="form-control"
+                   step="0.1"
+                   placeholder="e.g. 30" />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Mixing Time (minutes)
+            </label>
+
+            <input type="number"
+                   id="bmMixingTime"
+                   class="form-control"
+                   min="0"
+                   step="0.1"
+                   placeholder="e.g. 7" />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Mixing Speed (RPM)
+            </label>
+
+            <input type="number"
+                   id="bmMixingSpeed"
+                   class="form-control"
+                   min="0"
+                   step="0.1"
+                   placeholder="e.g. 19" />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Sieve Size
+            </label>
+
+            <select id="bmSieveSize"
+                    class="form-select">
+
+                <option value="">Select Sieve Size</option>
+                <option value="20">20 mm</option>
+                <option value="16">16 mm</option>
+                <option value="14">14 mm</option>
+                <option value="NA">Not Applicable</option>
+
+            </select>
+
+        </div>
+
+        <div class="col-12">
+
+            <label class="form-label">
+                Sieve Condition Requirement
+            </label>
+
+            <input type="text"
+                   id="bmSieveCondition"
+                   class="form-control"
+                   placeholder="Enter sieve condition requirement..." />
+
+        </div>
+
+    </div>
+
+</div>
+
+<hr />
+
+
+<!-- ==========================================
+     PRODUCTION REMARKS
+     ========================================== -->
+
+<div class="mr-bm4-section">
+
+    <div class="mr-bm4-title mb-2">
+
+        <i class="bi bi-clipboard-data me-2"></i>
+        Production Remarks
+
+    </div>
+
+    <div class="text-muted small mb-3">
+
+        These fields will be completed during
+        actual production.
+
+    </div>
+
+    <div class="row g-3">
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Actual Mixing Time
+            </label>
+
+            <input class="form-control"
+                   placeholder="Recorded during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Actual Area Temperature
+            </label>
+
+            <input class="form-control"
+                   placeholder="Recorded during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Actual Yield
+            </label>
+
+            <input class="form-control"
+                   placeholder="Recorded during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label">
+                Time Started
+            </label>
+
+            <input type="time"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label">
+                Time Finished
+            </label>
+
+            <input type="time"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label">
+                Operators
+            </label>
+
+            <input class="form-control"
+                   placeholder="Assigned during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label">
+                Line Leader
+            </label>
+
+            <input class="form-control"
+                   placeholder="Assigned during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-12">
+
+            <label class="form-label">
+                Production Remarks
+            </label>
+
+            <textarea class="form-control"
+                      rows="2"
+                      placeholder="Recorded during production"
+                      disabled></textarea>
+
+        </div>
+
+    </div>
+
+</div>
+
+<hr />
+
+
+<!-- ==========================================
+     IN-PROCESS QC INSPECTION
+     ========================================== -->
+
+<div class="mr-bm4-section mb-0">
+
+    <div class="mr-bm4-title mb-3">
+
+        <i class="bi bi-shield-check me-2"></i>
+        In-Process QC Inspection
+
+    </div>
+
+    <div class="mr-bm4-panel">
+
+        <div class="d-flex align-items-center gap-3">
+
+            <i class="bi bi-lock fs-4 text-muted"></i>
+
+            <div>
+
+                <div class="fw-semibold">
+                    Production Stage Only
+                </div>
+
+                <div class="text-muted small">
+
+                    QC compliance, inspection remarks,
+                    inspector verification and approval
+                    will be completed during actual production.
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+    // ==========================================
+    // DEFAULT PROCESSING INSTRUCTIONS
+    // ==========================================
+
+    var bmDefaultProcessingInstructions = [
+
+        "Ensure the CLEANED status label and line clearance before starting a new batch product.",
+
+        "Prepare all the utensils and equipment needed for processing.",
+
+        "Check the raw materials weight."
+
+    ];
+
+
+    // ==========================================
+    // DEFAULT LOADING INSTRUCTIONS
+    // ==========================================
+
+    var bmDefaultLoadingInstructions = [
+
+        "Sieve the raw materials before loading if necessary.",
+
+        "Load the following into the mixer:",
+
+        "Carrier (Rice Bran/Ground Corn)",
+
+        "MDCP",
+
+        "Toxin Binder",
+
+        "Amino Acids (Lysine/L-threonine/L-tryptophan/Methionine/Choline/Valine)",
+
+        "Microingredients (Vitamin Premix/Antioxidant/Acidifier/Enzymes/Excipients/Additives)",
+
+        "Minerals (Ferrous/Copper/Zinc/Cobalt/Selenium)",
+
+        "Active ingredients",
+
+        "Iodized/Rock Salt",
+
+        "Limestone",
+
+        "Mix the bulk as per homogeneity test result."
+
+    ];
+
+
+    // ==========================================
+    // ADD PROCESSING INSTRUCTION
+    // ==========================================
+
+    function addBmProcessingInstruction(text = "") {
+
+        const tbody = document.getElementById(
+            "bmProcessingInstructionBody"
+        );
+
+        if (!tbody) return;
+
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+
+            <td class="mr-bm4-row-number"></td>
+
+            <td>
+
+                <textarea
+                    class="form-control bm-processing-instruction"
+                    rows="2"
+                    placeholder="Enter processing instruction..."></textarea>
+
+            </td>
+
+            <td class="text-center">
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        onclick="removeBmInstruction(this)">
+
+                    <i class="bi bi-trash"></i>
+
+                </button>
+
+            </td>
+
+        `;
+
+        row.querySelector("textarea").value = text;
+
+        tbody.appendChild(row);
+
+        refreshBmRowNumbers(tbody);
+
+    }
+
+
+    // ==========================================
+    // ADD LOADING INSTRUCTION
+    // ==========================================
+
+    function addBmLoadingInstruction(text = "") {
+
+        const tbody = document.getElementById(
+            "bmLoadingInstructionBody"
+        );
+
+        if (!tbody) return;
+
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+
+            <td class="mr-bm4-row-number"></td>
+
+            <td>
+
+                <textarea
+                    class="form-control bm-loading-instruction"
+                    rows="2"
+                    placeholder="Enter loading instruction..."></textarea>
+
+            </td>
+
+            <td>
+
+                <input class="form-control"
+                       placeholder="Production only"
+                       disabled />
+
+            </td>
+
+            <td>
+
+                <input class="form-control bm-loading-responsible"
+                       placeholder="e.g. Operator" />
+
+            </td>
+
+            <td class="text-center">
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        onclick="removeBmInstruction(this)">
+
+                    <i class="bi bi-trash"></i>
+
+                </button>
+
+            </td>
+
+        `;
+
+        row.querySelector("textarea").value = text;
+
+        tbody.appendChild(row);
+
+        refreshBmRowNumbers(tbody);
+
+    }
+
+
+    // ==========================================
+    // REMOVE INSTRUCTION
+    // ==========================================
+
+    function removeBmInstruction(button) {
+
+        const row = button.closest("tr");
+
+        const tbody = row.parentElement;
+
+        row.remove();
+
+        refreshBmRowNumbers(tbody);
+
+    }
+
+
+    // ==========================================
+    // REFRESH ROW NUMBERS
+    // ==========================================
+
+    function refreshBmRowNumbers(tbody) {
+
+        Array.from(tbody.rows).forEach(
+
+            (row, index) => {
+
+                row.cells[0].textContent = index + 1;
+
+            }
+
+        );
+
+    }
+
+
+    // ==========================================
+    // SYNCHRONIZE MATERIALS FROM PAGE 2
+    // ==========================================
+
+    function syncBmProcessingMaterials() {
+
+        const tbody = document.getElementById(
+            "bmProcessingMaterialBody"
+        );
+
+        const totalElement = document.getElementById(
+            "bmProcessingTotal"
+        );
+
+        const sourceBody = document.getElementById(
+            "dispensingMaterialBody"
+        );
+
+        if (!tbody || !totalElement || !sourceBody) {
+            return;
+        }
+
+        tbody.innerHTML = "";
+
+        let totalKg = 0;
+        let totalLiter = 0;
+        let rowNumber = 0;
+
+        const rows = Array.from(sourceBody.rows);
+
+        rows.forEach(sourceRow => {
+
+            const materialSelect = sourceRow.querySelector(
+                ".mr-material-id"
+            );
+
+            const qtyInput = sourceRow.querySelector(
+                ".mr-material-qty"
+            );
+
+            const uomInput = sourceRow.querySelector(
+                ".mr-material-uom"
+            );
+
+            if (!materialSelect ||
+                !qtyInput ||
+                !uomInput) {
+
+                return;
+
+            }
+
+            const materialId = materialSelect.value;
+
+            const qty = Number(qtyInput.value);
+
+            const uom = uomInput.value;
+
+            if (!materialId ||
+                !qtyInput.validity.valid ||
+                !Number.isFinite(qty) ||
+                qty <= 0) {
+
+                return;
+
+            }
+
+            const materialName =
+                materialSelect.options[
+                    materialSelect.selectedIndex
+                ].textContent.trim();
+
+            rowNumber++;
+
+            const row = document.createElement("tr");
+
+            row.dataset.materialId = materialId;
+
+            row.innerHTML = `
+
+                <td class="mr-bm4-row-number"></td>
+
+                <td class="bm-material-name"></td>
+
+                <td class="text-end fw-semibold
+                           bm-material-required"></td>
+
+                <td class="bm-material-uom"></td>
+
+                <td>
+
+                    <input class="form-control"
+                           placeholder="Production only"
+                           disabled />
+
+                </td>
+
+                <td>
+
+                    <input class="form-control"
+                           placeholder="Production only"
+                           disabled />
+
+                </td>
+
+            `;
+
+            row.cells[0].textContent = rowNumber;
+
+            row.querySelector(
+                ".bm-material-name"
+            ).textContent = materialName;
+
+            row.querySelector(
+                ".bm-material-required"
+            ).textContent = qty.toFixed(3);
+
+            row.querySelector(
+                ".bm-material-uom"
+            ).textContent = uom;
+
+            tbody.appendChild(row);
+
+            if (uom.toLowerCase() === "kg") {
+
+                totalKg += qty;
+
+            } else if (uom.toLowerCase() === "l") {
+
+                totalLiter += qty;
+
+            }
+
+        });
+
+
+        // ======================================
+        // EMPTY FORMULATION
+        // ======================================
+
+        if (rowNumber === 0) {
+
+            tbody.innerHTML = `
+
+                <tr>
+
+                    <td colspan="6"
+                        class="text-center text-muted py-4">
+
+                        No raw materials defined.
+                        Please complete the formulation on Page 2.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+
+        // ======================================
+        // UPDATE TOTAL
+        // ======================================
+
+        const totals = [];
+
+        if (totalKg > 0) {
+
+            totals.push(
+                totalKg.toFixed(3) + " kg"
+            );
+
+        }
+
+        if (totalLiter > 0) {
+
+            totals.push(
+                totalLiter.toFixed(3) + " L"
+            );
+
+        }
+
+        totalElement.textContent =
+            totals.length > 0
+                ? totals.join(" / ")
+                : "0.000 kg";
+
+    }
+
+
+    // ==========================================
+    // INITIALIZE BM PAGE 4
+    // ==========================================
+
+    function initializeBmPage4() {
+
+        const processingBody = document.getElementById(
+            "bmProcessingInstructionBody"
+        );
+
+        const loadingBody = document.getElementById(
+            "bmLoadingInstructionBody"
+        );
+
+        if (!processingBody || !loadingBody) {
+            return;
+        }
+
+        if (processingBody.dataset.initialized !== "true") {
+
+            bmDefaultProcessingInstructions.forEach(
+                instruction => {
+
+                    addBmProcessingInstruction(instruction);
+
+                }
+            );
+
+            processingBody.dataset.initialized = "true";
+
+        }
+
+        if (loadingBody.dataset.initialized !== "true") {
+
+            bmDefaultLoadingInstructions.forEach(
+                instruction => {
+
+                    addBmLoadingInstruction(instruction);
+
+                }
+            );
+
+            loadingBody.dataset.initialized = "true";
+
+        }
+
+        syncBmProcessingMaterials();
+
+    }
+
+
+    // ==========================================
+    // WATCH PAGE 2 FORMULATION CHANGES
+    // ==========================================
+
+    function initializeBmMaterialObserver() {
+
+        const sourceBody = document.getElementById(
+            "dispensingMaterialBody"
+        );
+
+        if (!sourceBody) return;
+
+        if (sourceBody.dataset.bmObserverAttached === "true") {
+            return;
+        }
+
+        sourceBody.addEventListener(
+            "input",
+            syncBmProcessingMaterials
+        );
+
+        sourceBody.addEventListener(
+            "change",
+            syncBmProcessingMaterials
+        );
+
+        const observer = new MutationObserver(
+
+            function (mutations) {
+
+                const rowsChanged = mutations.some(
+                    mutation => mutation.target === sourceBody
+                );
+
+                if (rowsChanged) {
+
+                    syncBmProcessingMaterials();
+
+                }
+
+            }
+
+        );
+
+        observer.observe(sourceBody, {
+
+            childList: true
+
+        });
+
+        sourceBody.dataset.bmObserverAttached = "true";
+
+    }
+
+
+    // ==========================================
+    // PAGE INITIALIZATION
+    // ==========================================
+
+    function setupBmPage4() {
+
+        initializeBmPage4();
+
+        initializeBmMaterialObserver();
+
+    }
+
+    if (document.readyState === "loading") {
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            setupBmPage4
+        );
+
+    } else {
+
+        setupBmPage4();
+
+    }
+
+</script>

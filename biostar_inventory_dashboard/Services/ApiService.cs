@@ -3031,6 +3031,186 @@ GetInventoryPrintSummaryAsync(
 
 
 
+        // =====================================================
+        // MANUFACTURING RECORD (MR)
+        // =====================================================
+
+        // =====================================================
+        // GET MR MASTER LIST
+        // =====================================================
+
+        public async Task<string> GetManufacturingRecordsAsync(
+            string? search = null,
+            string? templateType = null,
+            string? status = null,
+            string? productId = null,
+            string? customerId = null,
+            string? branchId = null)
+        {
+            var query = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query.Add(
+                    $"search={Uri.EscapeDataString(search)}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(templateType))
+            {
+                query.Add(
+                    $"templateType={Uri.EscapeDataString(templateType)}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query.Add(
+                    $"status={Uri.EscapeDataString(status)}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(productId))
+            {
+                query.Add(
+                    $"productId={Uri.EscapeDataString(productId)}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(customerId))
+            {
+                query.Add(
+                    $"customerId={Uri.EscapeDataString(customerId)}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(branchId))
+            {
+                query.Add(
+                    $"branchId={Uri.EscapeDataString(branchId)}");
+            }
+
+            var url = "api/ManufacturingRecord";
+
+            if (query.Count > 0)
+            {
+                url += "?" + string.Join("&", query);
+            }
+
+            using var response =
+                await _httpClient.GetAsync(url);
+
+            var result =
+                await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    string.IsNullOrWhiteSpace(result)
+                        ? "Unable to load Manufacturing Records."
+                        : result,
+                    null,
+                    response.StatusCode);
+            }
+
+            return result;
+        }
+
+
+        // =====================================================
+        // GET MR MASTER DETAILS
+        // =====================================================
+
+        public async Task<string> GetManufacturingRecordAsync(
+            int mrId)
+        {
+            using var response =
+                await _httpClient.GetAsync(
+                    $"api/ManufacturingRecord/{mrId}");
+
+            var result =
+                await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    string.IsNullOrWhiteSpace(result)
+                        ? "Unable to load Manufacturing Record."
+                        : result,
+                    null,
+                    response.StatusCode);
+            }
+
+            return result;
+        }
+
+
+        // =====================================================
+        // CREATE MR MASTER
+        // =====================================================
+
+        public async Task<string> CreateManufacturingRecordAsync(
+            string jsonData)
+        {
+            using var content = new StringContent(
+                jsonData,
+                Encoding.UTF8,
+                "application/json");
+
+            using var response =
+                await _httpClient.PostAsync(
+                    "api/ManufacturingRecord",
+                    content);
+
+            var result =
+                await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    string.IsNullOrWhiteSpace(result)
+                        ? "Unable to create Manufacturing Record."
+                        : result,
+                    null,
+                    response.StatusCode);
+            }
+
+            return result;
+        }
+
+
+        // =====================================================
+        // UPDATE MR MASTER
+        // =====================================================
+
+        public async Task<string> UpdateManufacturingRecordAsync(
+            int mrId,
+            string jsonData)
+        {
+            using var content = new StringContent(
+                jsonData,
+                Encoding.UTF8,
+                "application/json");
+
+            using var response =
+                await _httpClient.PutAsync(
+                    $"api/ManufacturingRecord/{mrId}",
+                    content);
+
+            var result =
+                await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    string.IsNullOrWhiteSpace(result)
+                        ? "Unable to update Manufacturing Record."
+                        : result,
+                    null,
+                    response.StatusCode);
+            }
+
+            return result;
+        }
+
+
+
+
 
 
     }

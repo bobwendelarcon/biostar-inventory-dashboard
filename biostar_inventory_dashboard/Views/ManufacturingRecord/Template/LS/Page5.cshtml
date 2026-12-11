@@ -1,0 +1,597 @@
+﻿
+<div id="lsPage5Editor">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <div>
+            <h5 class="fw-bold">
+                Page 5 — Sampling and Batch Packaging Record
+            </h5>
+
+            <div class="text-muted small">
+                Liquid Solution Manufacturing Record Template
+            </div>
+        </div>
+
+        <span class="badge bg-light text-dark border">
+            LS Format
+        </span>
+
+    </div>
+
+    <hr />
+    <div class="alert alert-warning small">BIOSTAR WIPEOUT sample defaults only. Packaging quantities require confirmation. Inventory availability uses simulated stock, not live warehouse balances.</div>
+
+    <!-- ============================================= -->
+    <!-- SAMPLING PROCEDURE -->
+    <!-- ============================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-list-check me-2"></i>
+            Sampling Procedure
+        </h6>
+
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                onclick="addLsSamplingInstruction()">
+            <i class="bi bi-plus-lg"></i>
+            Add Instruction
+        </button>
+
+    </div>
+
+    <p class="text-muted small">
+        Define the standard sampling instructions for this product.
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th style="width:50px">No.</th>
+                    <th>Instructions</th>
+                    <th style="width:60px"></th>
+                </tr>
+            </thead>
+
+            <tbody id="lsSamplingInstructionBody"></tbody>
+
+        </table>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- FINISHED PRODUCT TECHNICAL SPECIFICATIONS -->
+    <!-- ============================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-clipboard-check me-2"></i>
+            Finished Product Technical Specifications
+        </h6>
+
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                onclick="addLsTechnicalSpecification()">
+            <i class="bi bi-plus-lg"></i>
+            Add Specification
+        </button>
+
+    </div>
+
+    <p class="text-muted small">
+        Define the required quality specifications for the finished product.
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th style="width:45px">No.</th>
+                    <th>Category</th>
+                    <th>Parameter</th>
+                    <th>Specification</th>
+                    <th>Result</th>
+                    <th>Disposition</th>
+                    <th style="width:50px"></th>
+                </tr>
+            </thead>
+
+            <tbody id="lsTechnicalSpecificationBody"></tbody>
+
+        </table>
+
+    </div>
+
+    <div class="alert alert-light border small">
+        <i class="bi bi-lock me-2"></i>
+        Actual laboratory results, disposition and QC review
+        will be completed during production.
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- BATCH PACKAGING PROCEDURE -->
+    <!-- ============================================= -->
+
+    <h5 class="fw-bold mb-4">
+        Batch Packaging Record
+    </h5>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-list-task me-2"></i>
+            Packaging Procedure
+        </h6>
+
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                onclick="addLsPackagingInstruction()">
+            <i class="bi bi-plus-lg"></i>
+            Add Instruction
+        </button>
+
+    </div>
+
+    <p class="text-muted small">
+        Define the standard packaging procedure for this product.
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th style="width:45px">No.</th>
+                    <th>Instructions</th>
+                    <th style="width:150px">Performed</th>
+                    <th style="width:200px">Responsible</th>
+                    <th style="width:50px"></th>
+                </tr>
+            </thead>
+
+            <tbody id="lsPackagingInstructionBody"></tbody>
+
+        </table>
+
+    </div>
+
+    <div id="lsPackagingInstructionCount"
+         class="text-muted small">
+        0 of 15 instruction rows
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- PACKAGING MATERIALS -->
+    <!-- ============================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-box-seam me-2"></i>
+            Packaging Materials
+        </h6>
+
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                onclick="addLsPackagingMaterial()">
+            <i class="bi bi-plus-lg"></i>
+            Add Material
+        </button>
+
+    </div>
+
+    <p class="text-muted small">
+        Define the required packaging materials and check
+        current inventory availability.
+    </p>
+
+    <!-- Warehouse Filter -->
+
+    <div class="bg-light border rounded p-3 mb-3">
+
+        <label class="form-label small">
+            Source Warehouse
+        </label>
+
+        <div class="row g-2 align-items-center">
+
+            <div class="col-md-5">
+
+                <select id="lsPackagingWarehouse"
+                        class="form-select"
+                        onchange="refreshLsPackagingStock()">
+
+                    <option value="ALL">
+                        All Warehouses
+                    </option>
+
+                    <option value="1">
+                        MALAMIG
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div class="col-auto">
+
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        onclick="refreshLsPackagingStock()">
+
+                    <i class="bi bi-arrow-clockwise me-1"></i>
+                    Refresh Stock
+
+                </button>
+
+            </div>
+
+            <div class="col">
+
+                <span id="lsPackagingStockUpdated"
+                      class="text-muted small">
+                    Sample inventory data
+                </span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Stock Summary -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-6 col-lg-3">
+            <div class="border rounded p-3 h-100">
+
+                <div class="text-muted small">
+                    Required Materials
+                </div>
+
+                <h4 id="lsPackagingRequiredCount"
+                    class="fw-bold mb-0 mt-2">
+                    0
+                </h4>
+
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="border rounded p-3 h-100">
+
+                <div class="text-muted small">
+                    Available
+                </div>
+
+                <h4 id="lsPackagingAvailableCount"
+                    class="fw-bold text-success mb-0 mt-2">
+                    0
+                </h4>
+
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="border rounded p-3 h-100">
+
+                <div class="text-muted small">
+                    Insufficient
+                </div>
+
+                <h4 id="lsPackagingInsufficientCount"
+                    class="fw-bold text-warning mb-0 mt-2">
+                    0
+                </h4>
+
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="border rounded p-3 h-100">
+
+                <div class="text-muted small">
+                    No Stock
+                </div>
+
+                <h4 id="lsPackagingNoStockCount"
+                    class="fw-bold text-danger mb-0 mt-2">
+                    0
+                </h4>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Packaging Materials Table -->
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle"
+               style="min-width:950px">
+
+            <thead class="table-light">
+
+                <tr>
+                    <th style="width:45px">No.</th>
+                    <th style="min-width:220px">Packaging Material</th>
+                    <th style="width:110px">Required Qty</th>
+                    <th style="width:70px">UOM</th>
+                    <th class="text-end">On Hand</th>
+                    <th class="text-end">Reserved</th>
+                    <th class="text-end">Available</th>
+                    <th class="text-end">Shortage</th>
+                    <th class="text-center">Status</th>
+                    <th style="width:50px"></th>
+                </tr>
+
+            </thead>
+
+            <tbody id="lsPackagingMaterialBody"></tbody>
+
+        </table>
+
+    </div>
+
+    <div class="text-muted small mb-3">
+
+        <i class="bi bi-info-circle me-1"></i>
+
+        Availability is based on the selected warehouse.
+        Duplicate materials are checked using their combined
+        required quantity.
+
+    </div>
+
+    <div id="lsPackagingShortageWarning"
+         class="alert alert-warning small d-none">
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- EQUIPMENT REQUIREMENTS -->
+    <!-- ============================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-tools me-2"></i>
+            Equipment to be Used
+        </h6>
+
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                onclick="addLsPackagingEquipment()">
+
+            <i class="bi bi-plus-lg"></i>
+            Add Equipment
+
+        </button>
+
+    </div>
+
+    <p class="text-muted small">
+        Define the equipment and required operating condition.
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th style="width:45px">No.</th>
+                    <th>Equipment</th>
+                    <th>Required Condition</th>
+                    <th style="width:50px"></th>
+                </tr>
+            </thead>
+
+            <tbody id="lsPackagingEquipmentBody"></tbody>
+
+        </table>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- PACKAGING OUTPUT SUMMARY -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-calculator me-2"></i>
+        Packaging Output Summary
+
+    </h6>
+
+    <p class="text-muted small">
+        These values will be recorded during actual production.
+    </p>
+
+    <div class="row g-3">
+
+        <div class="col-md-4">
+
+            <label class="form-label small">
+                Total Quantity Received (L)
+            </label>
+
+            <input class="form-control"
+                   placeholder="Recorded during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label small">
+                Sample (in mL)
+            </label>
+
+            <input class="form-control"
+                   placeholder="Recorded during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label small">
+                Total Quantity Output (L)
+            </label>
+
+            <input class="form-control"
+                   placeholder="Recorded during production"
+                   disabled />
+
+        </div>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- PRODUCTION INFORMATION -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-person-gear me-2"></i>
+        Production Information
+
+    </h6>
+
+    <div class="row g-3">
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Time Started
+            </label>
+
+            <input type="time"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Time Finished
+            </label>
+
+            <input type="time"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Operators
+            </label>
+
+            <input class="form-control"
+                   placeholder="Assigned during production"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Line Leader
+            </label>
+
+            <input class="form-control"
+                   placeholder="Assigned during production"
+                   disabled />
+
+        </div>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- QC INSPECTION PACKAGING MATERIALS -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-shield-check me-2"></i>
+        QC Inspection — Packaging Materials
+
+    </h6>
+
+    <p class="text-muted small">
+        Define the packaging inspection parameters.
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th>Inspection Parameter</th>
+                    <th>Inspection Result</th>
+                </tr>
+            </thead>
+
+            <tbody id="lsPackagingQcBody"></tbody>
+
+        </table>
+
+    </div>
+
+    <div class="alert alert-light border mb-0">
+
+        <div class="d-flex align-items-center gap-3">
+
+            <i class="bi bi-lock fs-5 text-muted"></i>
+
+            <div>
+
+                <div class="fw-semibold">
+                    Production Stage Only
+                </div>
+
+                <div class="small text-muted">
+
+                    Actual quantities issued and used,
+                    packaging output, equipment verification,
+                    inspection results and personnel signatures
+                    will be completed during actual production.
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

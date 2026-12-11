@@ -1,0 +1,1371 @@
+﻿@{
+    var editorMode =
+        ViewData["EditorMode"]?.ToString() ?? "CREATE";
+
+    var isEdit = editorMode == "EDIT";
+
+    var pageTitle = isEdit
+        ? "Edit Manufacturing Record"
+        : "Create Manufacturing Record";
+}
+
+<style>
+
+    .mr-editor-container {
+        padding: 20px 5px;
+    }
+
+    .mr-editor-panel {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 24px;
+        margin-bottom: 20px;
+    }
+
+    .mr-section-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 20px;
+    }
+
+    .mr-editor-panel .form-label {
+        font-size: 13px;
+        font-weight: 500;
+        color: #334155;
+    }
+
+    .mr-editor-panel .form-control,
+    .mr-editor-panel .form-select {
+        font-size: 14px;
+        min-height: 38px;
+    }
+
+    .mr-page-navigation {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+    }
+
+    .mr-page-button {
+        flex: 1;
+        min-width: 90px;
+        padding: 12px 10px;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 600;
+        transition: all .2s;
+    }
+
+        .mr-page-button:hover {
+            border-color: #0d6efd;
+            color: #0d6efd;
+        }
+
+        .mr-page-button.active {
+            background: #0d6efd;
+            border-color: #0d6efd;
+            color: #ffffff;
+        }
+
+    .mr-page-content {
+        display: none;
+    }
+
+        .mr-page-content.active {
+            display: block;
+        }
+
+    .mr-page-content-wrapper {
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 20px;
+        min-height: 280px;
+    }
+
+    .mr-placeholder {
+        text-align: center;
+        padding: 50px 15px;
+        color: #64748b;
+    }
+
+        .mr-placeholder i {
+            font-size: 42px;
+            color: #94a3b8;
+        }
+
+    .mr-editor-footer {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+</style>
+
+<div class="container-fluid mr-editor-container">
+
+    <!-- PAGE HEADER -->
+
+    <div class="d-flex justify-content-between
+                align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+
+            <h3 class="fw-bold mb-1">
+                @pageTitle
+            </h3>
+
+            <div class="text-muted small">
+                Production / Manufacturing Record Master /
+                @(isEdit ? "Edit" : "Create")
+            </div>
+
+        </div>
+
+        <a asp-controller="ManufacturingRecord"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to List
+
+        </a>
+
+    </div>
+
+
+    <!-- GENERAL INFORMATION -->
+
+    <div class="mr-editor-panel">
+
+        <div class="d-flex justify-content-between
+                    align-items-center mb-3">
+
+            <div class="mr-section-title mb-0">
+                <i class="bi bi-info-circle me-2"></i>
+                General Information
+            </div>
+
+            <span class="badge bg-warning text-dark">
+                Draft
+            </span>
+
+        </div>
+
+        <hr class="mb-4" />
+
+        <div class="row g-3">
+
+            <!-- MR NUMBER -->
+
+            <div class="col-lg-4 col-md-6">
+
+                <label class="form-label">
+                    Manufacturing Record No.
+                </label>
+
+                <input type="text"
+                       id="mrNo"
+                       class="form-control"
+                       placeholder="Enter MR Number" />
+
+            </div>
+
+
+            <!-- MR FORMAT -->
+
+            <div class="col-lg-4 col-md-6">
+
+                <label class="form-label">
+                    MR Format
+                </label>
+
+                <select id="mrFormat"
+                        class="form-select"
+                        onchange="changeMrFormat()">
+
+                    <option value="WSP">
+                        Water Soluble Powder (WSP)
+                    </option>
+
+                    <option value="LS">
+                        Liquid Solution (LS)
+                    </option>
+
+                    <option value="BM">
+                        Base Mix (BM)
+                    </option>
+
+                    <option value="FP">
+                        Feed Premix (FP)
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <!-- REVISION -->
+
+            <div class="col-lg-4 col-md-6">
+
+                <label class="form-label">
+                    Revision No.
+                </label>
+
+                <input type="text"
+                       id="revisionNo"
+                       class="form-control"
+                       value="01" />
+
+            </div>
+
+
+
+            <!-- FINISHED PRODUCT -->
+
+            <div class="col-lg-8">
+
+                <label class="form-label">
+                    Finished Product
+                </label>
+
+                <input type="hidden" id="productId" />
+
+                <div class="input-group">
+
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+
+                    <input type="text"
+                           id="productSearch"
+                           class="form-control"
+                           placeholder="Select Finished Product..."
+                           readonly
+                           onclick="selectMrProduct()" />
+
+                    <button type="button"
+                            class="btn btn-outline-primary"
+                            onclick="selectMrProduct()">
+                        Select Product
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            onclick="clearMrProduct()"
+                            title="Clear selected product">
+
+                        <i class="bi bi-x-lg"></i>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- CUSTOMER -->
+
+            <div class="col-lg-4">
+
+                <label class="form-label">
+                    Customer
+                </label>
+
+                <select id="customerId"
+                        class="form-select">
+
+                    <option value="">
+                        Select Customer
+                    </option>
+
+                    <option value="1">Customer A</option>
+                    <option value="2">Customer B</option>
+                    <option value="3">Customer C</option>
+
+                </select>
+
+            </div>
+
+
+            <!-- GENERIC NAME -->
+
+            <div class="col-lg-6">
+
+                <label class="form-label">
+                    Generic Name
+                </label>
+
+                <input type="text"
+                       id="genericName"
+                       class="form-control"
+                       placeholder="Auto-populated"
+                       readonly />
+
+            </div>
+
+
+            <!-- BRAND NAME -->
+
+            <div class="col-lg-6">
+
+                <label class="form-label">
+                    Brand Name
+                </label>
+
+                <input type="text"
+                       id="brandName"
+                       class="form-control"
+                       placeholder="Auto-populated"
+                       readonly />
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- MANUFACTURING RECORD CONTENT -->
+
+    <div class="mr-editor-panel">
+
+        <div class="d-flex justify-content-between
+                    align-items-center mb-3">
+
+            <div class="mr-section-title mb-0">
+
+                <i class="bi bi-file-earmark-text me-2"></i>
+                Manufacturing Record Content
+
+            </div>
+
+            <span class="badge bg-primary"
+                  id="currentFormatLabel">
+
+                WSP Format
+
+            </span>
+
+        </div>
+
+        <hr class="mb-4" />
+
+
+        <!-- PAGE NAVIGATION -->
+
+        <div class="mr-page-navigation">
+
+            @for (int i = 1; i <= 6; i++)
+            {
+                <button type="button"
+                        class="mr-page-button @(i == 1 ? "active" : "")"
+                        data-page="@i"
+                        onclick="showMrPage(@i)">
+
+                    <i class="bi bi-file-earmark me-1"></i>
+                    Page @i
+
+                </button>
+            }
+
+        </div>
+
+
+        <!-- PAGE CONTENT -->
+
+        <div class="mr-page-content-wrapper">
+
+            <!-- COMMON PAGE 1 -->
+
+            <div class="mr-page-content active"
+                 id="mrPage1">
+
+                @await Html.PartialAsync("Common/Page1")
+
+            </div>
+
+
+            <!-- COMMON PAGE 2 -->
+
+            <div class="mr-page-content"
+                 id="mrPage2">
+
+                @await Html.PartialAsync("Common/Page2")
+
+            </div>
+
+
+            <!-- COMMON PAGE 3 -->
+
+            <div class="mr-page-content"
+                 id="mrPage3">
+
+                @await Html.PartialAsync("Common/Page3")
+
+            </div>
+
+
+            <!-- FORMAT-SPECIFIC PAGES -->
+            <div class="mr-page-content" id="mrPage4">
+
+                <!-- BASE MIX -->
+
+                <div class="mr-format-content d-none"
+                     data-format="BM">
+
+                    @await Html.PartialAsync("Template/BM/Page4")
+
+                </div>
+
+                <!-- WATER SOLUBLE POWDER -->
+
+                <div class="mr-format-content"
+                     data-format="WSP">
+
+                    @await Html.PartialAsync("Template/WSP/Page4")
+
+                </div>
+
+                <!-- LIQUID SOLUTION -->
+
+                <div class="mr-format-content d-none"
+                     data-format="LS">
+
+                    @await Html.PartialAsync("Template/LS/Page4")
+
+                </div>
+
+                <div class="mr-format-content d-none"
+                     data-format="FP">
+
+                    @await Html.PartialAsync("Template/FP/Page4")
+
+                </div>
+
+            </div>
+
+            <!-- ========================================== -->
+            <!-- FORMAT-SPECIFIC PAGE 5                     -->
+            <!-- ========================================== -->
+
+            <div class="mr-page-content" id="mrPage5">
+
+                <!-- BASE MIX -->
+
+                <div class="mr-format-content d-none"
+                     data-format="BM">
+
+                    @await Html.PartialAsync("Template/BM/Page5")
+
+                </div>
+
+
+                <!-- WATER SOLUBLE POWDER -->
+
+                <div class="mr-format-content"
+                     data-format="WSP">
+
+                    @await Html.PartialAsync("Template/WSP/Page5")
+
+                </div>
+
+                <!-- LIQUID SOLUTION -->
+             
+
+                <div class="mr-format-content d-none"
+                     data-format="LS">
+
+                    @await Html.PartialAsync("Template/LS/Page5")
+
+                </div>
+
+
+                <div class="mr-format-content d-none"
+                     data-format="FP">
+
+                    @await Html.PartialAsync("Template/FP/Page5")
+
+                </div>
+
+            </div>
+
+
+            <!-- ========================================== -->
+            <!-- PAGE 6 - TEMPORARY PLACEHOLDER             -->
+            <!-- ========================================== -->
+            <!-- ========================================== -->
+            <!-- FORMAT-SPECIFIC PAGE 6                     -->
+            <!-- ========================================== -->
+
+            <div class="mr-page-content" id="mrPage6">
+
+                <!-- BASE MIX -->
+
+                <div class="mr-format-content d-none"
+                     data-format="BM">
+
+                    @await Html.PartialAsync("Template/BM/Page6")
+
+                </div>
+
+                <!-- WATER SOLUBLE POWDER -->
+
+                <div class="mr-format-content"
+                     data-format="WSP">
+
+                    @await Html.PartialAsync("Template/WSP/Page6")
+
+                </div>
+
+                <!-- LIQUID SOLUTION -->
+                <!-- LIQUID SOLUTION -->
+
+                <div class="mr-format-content d-none"
+                     data-format="LS">
+
+                    @await Html.PartialAsync("Template/LS/Page6")
+
+                </div>
+
+                <div class="mr-format-content d-none"
+                     data-format="FP">
+
+                    @await Html.PartialAsync("Template/FP/Page6")
+
+                </div>
+            </div>
+        
+        
+        
+        </div>
+
+
+        <!-- PREVIOUS / NEXT -->
+
+        <div class="d-flex justify-content-between
+                    align-items-center mt-4">
+
+            <button type="button"
+                    id="btnPreviousPage"
+                    class="btn btn-outline-secondary"
+                    onclick="previousMrPage()"
+                    disabled>
+
+                <i class="bi bi-chevron-left me-1"></i>
+                Previous Page
+
+            </button>
+
+            <span class="text-muted small"
+                  id="mrPageIndicator">
+
+                Page 1 of 6
+
+            </span>
+
+            <button type="button"
+                    id="btnNextPage"
+                    class="btn btn-outline-primary"
+                    onclick="nextMrPage()">
+
+                Next Page
+                <i class="bi bi-chevron-right ms-1"></i>
+
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- FOOTER ACTIONS -->
+
+    <div class="mr-editor-panel">
+
+        <div class="mr-editor-footer">
+
+            <a asp-controller="ManufacturingRecord"
+               asp-action="Index"
+               class="btn btn-outline-secondary">
+
+                Cancel
+
+            </a>
+
+            <button type="button"
+                    class="btn btn-outline-primary"
+                    onclick="previewMr()">
+
+                <i class="bi bi-eye me-1"></i>
+                Preview MR
+
+            </button>
+
+            <button type="button"
+                    class="btn btn-outline-dark"
+                    onclick="saveMrDraft()">
+
+                <i class="bi bi-floppy me-1"></i>
+                Save Draft
+
+            </button>
+
+            <button type="button"
+                    class="btn btn-primary"
+                    onclick="saveMrMaster()">
+
+                <i class="bi bi-check-circle me-1"></i>
+
+                @(isEdit ? "Update MR Master" : "Save MR Master")
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================================== -->
+<!-- FINISHED PRODUCT SELECTION MODAL           -->
+<!-- ========================================== -->
+
+<div class="modal fade"
+     id="mrProductModal"
+     tabindex="-1"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <h5 class="modal-title fw-bold">
+                    Select Finished Product
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <div class="input-group mb-3">
+
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+
+                    <input type="text"
+                           id="mrProductKeyword"
+                           class="form-control"
+                           placeholder="Search Product ID, Generic or Brand Name..."
+                           oninput="scheduleMrProductSearch()" />
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            onclick="loadMrProducts(1)">
+                        Search
+                    </button>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+
+                            <tr>
+                                <th>Product ID</th>
+                                <th>Generic / Brand Name</th>
+                                <th>UOM</th>
+                                <th>Packaging</th>
+                                <th>Action</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="mrProductTableBody">
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+            <div class="modal-footer justify-content-between">
+
+                <span id="mrProductRecordCount"
+                      class="small text-muted">
+                </span>
+
+                <div class="d-flex align-items-center gap-2">
+
+                    <button type="button"
+                            id="mrProductPrevious"
+                            class="btn btn-sm btn-outline-secondary"
+                            onclick="previousMrProductPage()">
+                        Previous
+                    </button>
+
+                    <span id="mrProductPageIndicator"
+                          class="small">
+                        Page 1
+                    </span>
+
+                    <button type="button"
+                            id="mrProductNext"
+                            class="btn btn-sm btn-outline-secondary"
+                            onclick="nextMrProductPage()">
+                        Next
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+<script>
+
+    let currentMrPage = 1;
+
+    const totalMrPages = 6;
+
+
+    // ==========================================
+    // PAGE NAVIGATION
+    // ==========================================
+
+    function showMrPage(page) {
+
+        if (page < 1 || page > totalMrPages)
+            return;
+
+        currentMrPage = page;
+
+        document.querySelectorAll(".mr-page-content")
+            .forEach(content => {
+
+                content.classList.remove("active");
+
+            });
+
+        document.getElementById("mrPage" + page)
+            .classList.add("active");
+
+
+        document.querySelectorAll(".mr-page-button")
+            .forEach(button => {
+
+                button.classList.toggle(
+                    "active",
+                    Number(button.dataset.page) === page
+                );
+
+            });
+
+
+        document.getElementById("mrPageIndicator")
+            .textContent =
+            `Page ${page} of ${totalMrPages}`;
+
+
+        document.getElementById("btnPreviousPage")
+            .disabled = page === 1;
+
+        document.getElementById("btnNextPage")
+            .disabled = page === totalMrPages;
+    }
+
+
+    function previousMrPage() {
+
+        showMrPage(currentMrPage - 1);
+
+    }
+
+
+    function nextMrPage() {
+
+        showMrPage(currentMrPage + 1);
+
+    }
+
+
+    // ==========================================
+    // CHANGE MR FORMAT
+    // ==========================================
+
+        function changeMrFormat() {
+
+        const format = document
+            .getElementById("mrFormat").value;
+
+        document.getElementById("currentFormatLabel")
+            .textContent = format + " Format";
+
+        // Display the selected format-specific template.
+
+        document.querySelectorAll(".mr-format-content")
+            .forEach(element => {
+
+                element.classList.toggle(
+                    "d-none",
+                    element.dataset.format !== format
+                );
+
+            });
+
+        // Update remaining placeholder pages.
+
+        document.querySelectorAll(".mr-format-description")
+            .forEach(element => {
+
+                element.textContent =
+                    format + "-specific template";
+
+            });
+
+        showMrPage(1);
+    }
+
+
+    // ==========================================
+    // MR FINISHED PRODUCT SELECTION
+    // ==========================================
+
+    let mrProductModalInstance = null;
+
+    let mrProductCurrentPage = 1;
+
+    let mrProductTotalPages = 1;
+
+    let mrProductSearchTimer = null;
+
+    let mrProductRequestController = null;
+
+    let mrProductRequestVersion = 0;
+
+    let mrProductItems = [];
+
+
+    // ==========================================
+    // OPEN PRODUCT SELECTION MODAL
+    // ==========================================
+
+    function selectMrProduct() {
+
+        const modalElement =
+            document.getElementById("mrProductModal");
+
+        mrProductModalInstance =
+            bootstrap.Modal.getOrCreateInstance(
+                modalElement
+            );
+
+        document.getElementById(
+            "mrProductKeyword"
+        ).value = "";
+
+        mrProductCurrentPage = 1;
+
+        mrProductModalInstance.show();
+
+        loadMrProducts(1);
+    }
+
+
+    // ==========================================
+    // SEARCH DEBOUNCE
+    // ==========================================
+
+    function scheduleMrProductSearch() {
+
+        clearTimeout(mrProductSearchTimer);
+
+        mrProductSearchTimer = setTimeout(() => {
+
+            loadMrProducts(1);
+
+        }, 350);
+    }
+
+
+    // ==========================================
+    // LOAD FINISHED PRODUCTS FROM API
+    // ==========================================
+
+    async function loadMrProducts(page = 1) {
+
+        clearTimeout(mrProductSearchTimer);
+
+        if (mrProductRequestController) {
+
+            mrProductRequestController.abort();
+        }
+
+        mrProductRequestController =
+            new AbortController();
+
+        const requestVersion =
+            ++mrProductRequestVersion;
+
+        const keyword = document
+            .getElementById("mrProductKeyword")
+            .value.trim();
+
+        const tbody = document
+            .getElementById("mrProductTableBody");
+
+        const recordCount = document
+            .getElementById("mrProductRecordCount");
+
+        document.getElementById(
+            "mrProductPrevious"
+        ).disabled = true;
+
+        document.getElementById(
+            "mrProductNext"
+        ).disabled = true;
+
+        mrProductItems = [];
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5"
+                    class="text-center py-4 text-muted">
+
+                    <div class="spinner-border
+                                spinner-border-sm
+                                text-primary me-2">
+                    </div>
+
+                    Loading products...
+
+                </td>
+            </tr>
+        `;
+
+        recordCount.textContent =
+            "Loading products...";
+
+        try {
+
+            const query = new URLSearchParams({
+                search: keyword,
+                page: page
+            });
+
+            const response = await fetch(
+                `/ManufacturingRecord/products?${query}`,
+                {
+                    method: "GET",
+                    headers: {
+                        "Accept": "application/json"
+                    },
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    signal:
+                        mrProductRequestController.signal
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Unable to load finished products."
+                );
+            }
+
+            const result = await response.json();
+
+            if (requestVersion !==
+                mrProductRequestVersion) {
+
+                return;
+            }
+
+            if (!Array.isArray(result.items)) {
+
+                throw new Error(
+                    "Invalid product response."
+                );
+            }
+
+            // Exclude deleted products
+
+            mrProductItems = result.items.filter(
+                product => product.is_deleted === false
+            );
+
+            mrProductCurrentPage =
+                Number(result.page) || 1;
+
+            mrProductTotalPages =
+                Math.max(
+                    1,
+                    Number(result.totalPages) || 1
+                );
+
+            renderMrProductTable();
+
+            updateMrProductPagination(
+                result.totalRecords
+            );
+
+        } catch (error) {
+
+            if (error.name === "AbortError" ||
+                requestVersion !==
+                mrProductRequestVersion) {
+
+                return;
+            }
+
+            console.error(
+                "MR PRODUCT LOAD ERROR:",
+                error
+            );
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5"
+                        class="text-center py-4">
+
+                        <div class="text-danger mb-2">
+                            Unable to load products.
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-sm
+                                       btn-outline-primary"
+                                onclick="loadMrProducts(1)">
+                            Retry
+                        </button>
+
+                    </td>
+                </tr>
+            `;
+
+            recordCount.textContent =
+                "Unable to load products.";
+        }
+    }
+
+
+    // ==========================================
+    // HTML ESCAPE
+    // ==========================================
+
+    function escapeMrProductHtml(value) {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+
+    // ==========================================
+    // RENDER PRODUCT TABLE
+    // ==========================================
+
+    function renderMrProductTable() {
+
+        const tbody = document
+            .getElementById("mrProductTableBody");
+
+        if (mrProductItems.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5"
+                        class="text-center
+                               text-muted py-4">
+
+                        No selectable products on this page.
+
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        tbody.innerHTML = mrProductItems.map(
+            (product, index) => {
+
+                const packaging = [
+                    product.pack_qty,
+                    product.pack_uom
+                ]
+                .filter(value =>
+                    value !== null &&
+                    value !== undefined &&
+                    value !== ""
+                )
+                .join(" / ");
+
+                return `
+                    <tr>
+
+                        <td class="fw-semibold">
+
+                            ${escapeMrProductHtml(
+                                product.product_id
+                            )}
+
+                        </td>
+
+                        <td>
+
+                            <div class="fw-semibold">
+
+                                ${escapeMrProductHtml(
+                                    product.product_name
+                                )}
+
+                            </div>
+
+                            <div class="small text-muted">
+
+                                ${escapeMrProductHtml(
+                                    product.product_description
+                                )}
+
+                            </div>
+
+                        </td>
+
+                        <td>
+
+                            ${escapeMrProductHtml(
+                                product.uom || "—"
+                            )}
+
+                        </td>
+
+                        <td>
+
+                            ${escapeMrProductHtml(
+                                packaging || "—"
+                            )}
+
+                        </td>
+
+                        <td>
+
+                            <button type="button"
+                                    class="btn btn-sm
+                                           btn-outline-primary"
+                                    onclick="confirmMrProduct(${index})">
+
+                                Select
+
+                            </button>
+
+                        </td>
+
+                    </tr>
+                `;
+            }
+        ).join("");
+    }
+
+
+    // ==========================================
+    // UPDATE PAGINATION
+    // ==========================================
+
+    function updateMrProductPagination(totalRecords) {
+
+        document.getElementById(
+            "mrProductPageIndicator"
+        ).textContent =
+            `Page ${mrProductCurrentPage} of ${mrProductTotalPages}`;
+
+        document.getElementById(
+            "mrProductRecordCount"
+        ).textContent =
+            `${mrProductItems.length} selectable on this page | ` +
+            `${totalRecords ?? 0} total matches`;
+
+        document.getElementById(
+            "mrProductPrevious"
+        ).disabled =
+            mrProductCurrentPage <= 1;
+
+        document.getElementById(
+            "mrProductNext"
+        ).disabled =
+            mrProductCurrentPage >= mrProductTotalPages;
+    }
+
+
+    // ==========================================
+    // PREVIOUS PAGE
+    // ==========================================
+
+    function previousMrProductPage() {
+
+        if (mrProductCurrentPage > 1) {
+
+            loadMrProducts(
+                mrProductCurrentPage - 1
+            );
+        }
+    }
+
+
+    // ==========================================
+    // NEXT PAGE
+    // ==========================================
+
+    function nextMrProductPage() {
+
+        if (mrProductCurrentPage <
+            mrProductTotalPages) {
+
+            loadMrProducts(
+                mrProductCurrentPage + 1
+            );
+        }
+    }
+
+
+    // ==========================================
+    // CONFIRM SELECTED PRODUCT
+    // ==========================================
+
+    function confirmMrProduct(index) {
+
+        const product = mrProductItems[index];
+
+        if (!product || !product.product_id) {
+
+            return;
+        }
+
+        document.getElementById(
+            "productId"
+        ).value = product.product_id;
+
+        document.getElementById(
+            "productSearch"
+        ).value = product.product_name || "";
+
+        document.getElementById(
+            "genericName"
+        ).value = product.product_name || "";
+
+        document.getElementById(
+            "brandName"
+        ).value = product.product_description || "";
+
+        if (mrProductModalInstance) {
+
+            mrProductModalInstance.hide();
+        }
+
+        console.log(
+            "MR PRODUCT SELECTED:",
+            product.product_id
+        );
+    }
+
+
+    // ==========================================
+    // CLEAR SELECTED PRODUCT
+    // ==========================================
+
+    function clearMrProduct() {
+
+        document.getElementById(
+            "productId"
+        ).value = "";
+
+        document.getElementById(
+            "productSearch"
+        ).value = "";
+
+        document.getElementById(
+            "genericName"
+        ).value = "";
+
+        document.getElementById(
+            "brandName"
+        ).value = "";
+    }
+
+
+    // ==========================================
+    // TEMPORARY ACTIONS
+    // ==========================================
+
+    function previewMr() {
+
+        alert("Print preview will be implemented later.");
+
+    }
+
+
+    function saveMrDraft() {
+
+        alert("Draft saving will be implemented later.");
+
+    }
+
+
+    function saveMrMaster() {
+
+        alert("MR Master saving will be implemented later.");
+
+    }
+
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+        changeMrFormat();
+
+    });
+
+</script>
+
+<script src="~/js/manufacturing-record/bm-page5.js"
+        asp-append-version="true"></script>
+<script src="~/js/manufacturing-record/wsp-page5.js"
+        asp-append-version="true"></script>
+
+<script src="~/js/manufacturing-record/ls-page4.js"
+        asp-append-version="true"></script>
+
+<script src="~/js/manufacturing-record/ls-page5.js"
+        asp-append-version="true"></script>
+
+<script src="~/js/manufacturing-record/fp-page5.js"
+        asp-append-version="true"></script>

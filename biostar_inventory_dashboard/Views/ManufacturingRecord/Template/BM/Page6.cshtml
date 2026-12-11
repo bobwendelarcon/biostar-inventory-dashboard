@@ -1,0 +1,941 @@
+﻿
+<div id="bmPage6Editor">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <div>
+            <h5 class="fw-bold mb-1">
+                Page 6 — Finished Product Yield and Final Disposition
+            </h5>
+
+            <div class="text-muted small">
+                Base Mix Manufacturing Record Template
+            </div>
+        </div>
+
+        <span class="badge bg-light text-dark border">
+            BM Format
+        </span>
+
+    </div>
+
+    <hr />
+
+    <!-- ============================================= -->
+    <!-- WEIGHT PER FINISHED GOOD                      -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-box-seam me-2"></i>
+        Weight per Finished Good
+
+    </h6>
+
+    <div class="row g-3 mb-3">
+
+        <div class="col-md-4">
+
+            <label class="form-label small">
+                Actual Packaging Size
+            </label>
+
+            <div class="input-group input-group-sm">
+
+                <input type="number"
+                       id="bmActualPackagingSize"
+                       class="form-control"
+                       placeholder="Production only"
+                       disabled />
+
+                <span class="input-group-text">kg</span>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label small">
+                Total Finished Goods
+            </label>
+
+            <div class="input-group input-group-sm">
+
+                <input type="number"
+                       id="bmTotalFinishedGoods"
+                       class="form-control"
+                       placeholder="Production only"
+                       disabled />
+
+                <span class="input-group-text">pcs</span>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label small">
+                Total Actual Weight
+            </label>
+
+            <div class="input-group input-group-sm">
+
+                <input type="number"
+                       id="bmTotalActualWeight"
+                       class="form-control"
+                       placeholder="Auto-calculated"
+                       disabled />
+
+                <span class="input-group-text">kg</span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <p class="text-muted small">
+
+        Individual finished product weights will be recorded
+        by production personnel during actual packaging.
+
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered table-sm align-middle"
+               style="min-width:700px">
+
+            <thead class="table-light">
+
+                <tr>
+                    @for (int group = 0; group < 6; group++)
+                    {
+                        <th class="text-center"
+                            style="width:45px">
+                            No.
+                        </th>
+
+                        <th class="text-center">
+                            Weight (kg)
+                        </th>
+                    }
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                @for (int row = 1; row <= 10; row++)
+                {
+                    <tr>
+
+                        @for (int group = 0; group < 6; group++)
+                        {
+                            var weightNo = row + (group * 10);
+
+                            <td class="text-center text-muted small">
+                                @weightNo
+                            </td>
+
+                            <td>
+
+                                <input type="number"
+                                       id="bmFgWeight_@weightNo"
+                                       class="form-control form-control-sm text-end bm-fg-weight"
+                                       min="0"
+                                       step="0.001"
+                                       disabled />
+
+                            </td>
+                        }
+
+                    </tr>
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <div class="alert alert-light border small">
+
+        <i class="bi bi-lock me-2"></i>
+
+        Finished product weights are recorded during
+        actual production and are not part of the
+        Manufacturing Record Master.
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- FINISHED PRODUCT YIELD CALCULATION            -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-calculator me-2"></i>
+        Finished Product Yield Calculation
+
+    </h6>
+
+    <p class="text-muted small">
+
+        Define the standard acceptance limits for
+        finished product yield.
+
+    </p>
+
+    <div class="bg-light border rounded p-3 mb-3">
+
+        <div class="fw-semibold small mb-2">
+            Processing Yield Formula
+        </div>
+
+        <div class="text-center py-2">
+
+            <div class="fw-semibold">
+                Actual Yield (kg)
+            </div>
+
+            <div class="border-top mx-auto my-1"
+                 style="max-width:220px">
+            </div>
+
+            <div class="fw-semibold">
+                Theoretical Yield (kg)
+            </div>
+
+            <div class="mt-2">
+                × 100%
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Acceptance Requirements -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Minimum Acceptable Yield
+            </label>
+
+            <div class="input-group">
+
+                <input type="number"
+                       id="bmProcessingYieldMin"
+                       class="form-control"
+                       value="99.50"
+                       min="0"
+                       max="100"
+                       step="0.01" />
+
+                <span class="input-group-text">%</span>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Maximum Acceptable Yield
+            </label>
+
+            <div class="input-group">
+
+                <input type="number"
+                       id="bmProcessingYieldMax"
+                       class="form-control"
+                       value="100.00"
+                       min="0"
+                       max="100"
+                       step="0.01" />
+
+                <span class="input-group-text">%</span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Actual Production Yield -->
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+
+                <tr>
+                    <th>Yield Parameter</th>
+                    <th style="width:35%">Actual Value</th>
+                    <th style="width:15%">UOM</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                <tr>
+
+                    <td>Theoretical Yield</td>
+
+                    <td>
+
+                        <input type="number"
+                               id="bmTheoreticalYield"
+                               class="form-control form-control-sm"
+                               placeholder="Production only"
+                               disabled />
+
+                    </td>
+
+                    <td>kg</td>
+
+                </tr>
+
+                <tr>
+
+                    <td>Actual Yield</td>
+
+                    <td>
+
+                        <input type="number"
+                               id="bmActualYield"
+                               class="form-control form-control-sm"
+                               placeholder="Production only"
+                               disabled />
+
+                    </td>
+
+                    <td>kg</td>
+
+                </tr>
+
+                <tr class="table-light">
+
+                    <td class="fw-bold">
+                        Processing Yield
+                    </td>
+
+                    <td>
+
+                        <input type="number"
+                               id="bmProcessingYieldResult"
+                               class="form-control form-control-sm fw-bold"
+                               placeholder="Auto-calculated"
+                               disabled />
+
+                    </td>
+
+                    <td>%</td>
+
+                </tr>
+
+                <tr>
+
+                    <td>Yield Disposition</td>
+
+                    <td colspan="2">
+
+                        <input id="bmProcessingYieldDisposition"
+                               class="form-control form-control-sm"
+                               placeholder="Evaluated during production"
+                               disabled />
+
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- PRIMARY PACKAGING YIELD                       -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-boxes me-2"></i>
+        Primary Packaging Yield Calculation
+
+    </h6>
+
+    <p class="text-muted small">
+
+        Define the acceptable utilization percentage
+        of primary packaging materials.
+
+    </p>
+
+    <div class="bg-light border rounded p-3 mb-3">
+
+        <div class="fw-semibold small mb-2">
+            Primary Packaging Yield Formula
+        </div>
+
+        <div class="text-center py-2">
+
+            <div class="fw-semibold">
+                Quantity Used
+            </div>
+
+            <div class="border-top mx-auto my-1"
+                 style="max-width:220px">
+            </div>
+
+            <div class="fw-semibold">
+                Quantity Issued
+            </div>
+
+            <div class="mt-2">
+                × 100%
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Minimum Acceptable Packaging Yield
+            </label>
+
+            <div class="input-group">
+
+                <input type="number"
+                       id="bmPackagingYieldMin"
+                       class="form-control"
+                       value="85.00"
+                       min="0"
+                       max="100"
+                       step="0.01" />
+
+                <span class="input-group-text">%</span>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Maximum Acceptable Packaging Yield
+            </label>
+
+            <div class="input-group">
+
+                <input type="number"
+                       id="bmPackagingYieldMax"
+                       class="form-control"
+                       value="100.00"
+                       min="0"
+                       max="100"
+                       step="0.01" />
+
+                <span class="input-group-text">%</span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+
+                <tr>
+                    <th>Packaging Parameter</th>
+                    <th style="width:35%">Actual Value</th>
+                    <th style="width:15%">UOM</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                <tr>
+
+                    <td>Primary Packaging Quantity Issued</td>
+
+                    <td>
+
+                        <input type="number"
+                               id="bmPrimaryPackagingIssued"
+                               class="form-control form-control-sm"
+                               placeholder="From packaging record"
+                               disabled />
+
+                    </td>
+
+                    <td>pcs</td>
+
+                </tr>
+
+                <tr>
+
+                    <td>Primary Packaging Quantity Used</td>
+
+                    <td>
+
+                        <input type="number"
+                               id="bmPrimaryPackagingUsed"
+                               class="form-control form-control-sm"
+                               placeholder="From packaging record"
+                               disabled />
+
+                    </td>
+
+                    <td>pcs</td>
+
+                </tr>
+
+                <tr class="table-light">
+
+                    <td class="fw-bold">
+                        Primary Packaging Yield
+                    </td>
+
+                    <td>
+
+                        <input type="number"
+                               id="bmPrimaryPackagingYieldResult"
+                               class="form-control form-control-sm fw-bold"
+                               placeholder="Auto-calculated"
+                               disabled />
+
+                    </td>
+
+                    <td>%</td>
+
+                </tr>
+
+                <tr>
+
+                    <td>Packaging Yield Disposition</td>
+
+                    <td colspan="2">
+
+                        <input id="bmPackagingYieldDisposition"
+                               class="form-control form-control-sm"
+                               placeholder="Evaluated during production"
+                               disabled />
+
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- TOTAL TIME TO PRODUCE                         -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-clock-history me-2"></i>
+        Total Time to Produce
+
+    </h6>
+
+    <p class="text-muted small">
+
+        Production duration will be calculated using
+        the recorded production start and finish timestamps.
+
+    </p>
+
+    <div class="row g-3">
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Date and Time Started
+            </label>
+
+            <input type="datetime-local"
+                   id="bmProductionStartedAt"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Date and Time Finished
+            </label>
+
+            <input type="datetime-local"
+                   id="bmProductionFinishedAt"
+                   class="form-control"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Total Production Duration
+            </label>
+
+            <input id="bmProductionDuration"
+                   class="form-control"
+                   placeholder="Auto-calculated"
+                   disabled />
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="form-label small">
+                Production Line Leader
+            </label>
+
+            <input id="bmProductionLineLeader"
+                   class="form-control"
+                   placeholder="Assigned during production"
+                   disabled />
+
+        </div>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- QC INSPECTION OF FINISHED GOODS               -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-shield-check me-2"></i>
+        QC Inspection — Finished Goods
+
+    </h6>
+
+    <div class="border rounded p-3">
+
+        <label class="form-label fw-semibold small">
+            Finished Goods Inspection Result
+        </label>
+
+        <div class="d-flex flex-wrap gap-4 mb-3">
+
+            <div class="form-check">
+
+                <input type="radio"
+                       class="form-check-input"
+                       name="bmFinishedGoodsInspection"
+                       id="bmFgCompliant"
+                       value="COMPLIANT"
+                       disabled />
+
+                <label class="form-check-label"
+                       for="bmFgCompliant">
+                    Compliant
+                </label>
+
+            </div>
+
+            <div class="form-check">
+
+                <input type="radio"
+                       class="form-check-input"
+                       name="bmFinishedGoodsInspection"
+                       id="bmFgNoncompliant"
+                       value="NONCOMPLIANT"
+                       disabled />
+
+                <label class="form-check-label"
+                       for="bmFgNoncompliant">
+                    Noncompliant
+                </label>
+
+            </div>
+
+        </div>
+
+        <label class="form-label small">
+            Inspection Remarks
+        </label>
+
+        <textarea id="bmFgInspectionRemarks"
+                  class="form-control"
+                  rows="3"
+                  placeholder="Recorded by Quality Control"
+                  disabled></textarea>
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- PRODUCTION OUTPUT DISPOSITION                 -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-clipboard-check me-2"></i>
+        Production Output Disposition
+
+    </h6>
+
+    <p class="text-muted small">
+
+        Production output will be evaluated by authorized
+        production personnel before final QA/QC disposition.
+
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered align-middle">
+
+            <thead class="table-light">
+
+                <tr>
+                    <th>Evaluation Parameter</th>
+
+                    <th class="text-center"
+                        style="width:25%">
+                        Acceptable
+                    </th>
+
+                    <th class="text-center"
+                        style="width:25%">
+                        Not Acceptable
+                    </th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                <tr>
+
+                    <td>Total Yield</td>
+
+                    <td class="text-center">
+
+                        <input type="radio"
+                               class="form-check-input"
+                               name="bmTotalYieldDisposition"
+                               value="ACCEPTABLE"
+                               aria-label="Total yield acceptable"
+                               disabled />
+
+                    </td>
+
+                    <td class="text-center">
+
+                        <input type="radio"
+                               class="form-check-input"
+                               name="bmTotalYieldDisposition"
+                               value="NOT_ACCEPTABLE"
+                               aria-label="Total yield not acceptable"
+                               disabled />
+
+                    </td>
+
+                </tr>
+
+                <tr>
+
+                    <td>Total Time to Produce</td>
+
+                    <td class="text-center">
+
+                        <input type="radio"
+                               class="form-check-input"
+                               name="bmTotalTimeDisposition"
+                               value="ACCEPTABLE"
+                               aria-label="Production time acceptable"
+                               disabled />
+
+                    </td>
+
+                    <td class="text-center">
+
+                        <input type="radio"
+                               class="form-check-input"
+                               name="bmTotalTimeDisposition"
+                               value="NOT_ACCEPTABLE"
+                               aria-label="Production time not acceptable"
+                               disabled />
+
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <div class="mb-3">
+
+        <label class="form-label small">
+            Production Remarks
+        </label>
+
+        <textarea id="bmProductionDispositionRemarks"
+                  class="form-control"
+                  rows="3"
+                  placeholder="Recorded during production review"
+                  disabled></textarea>
+
+    </div>
+
+    <div class="alert alert-light border small">
+
+        <i class="bi bi-info-circle me-2"></i>
+
+        Production output will be checked by the
+        Production Supervisor and reviewed by the
+        Production Head.
+
+    </div>
+
+    <hr class="my-4" />
+
+    <!-- ============================================= -->
+    <!-- FINAL DISPOSITION                             -->
+    <!-- ============================================= -->
+
+    <h6 class="fw-bold mb-3">
+
+        <i class="bi bi-patch-check me-2"></i>
+        Final Disposition
+
+    </h6>
+
+    <div class="border rounded p-3">
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+
+            <i class="bi bi-lock text-muted"></i>
+
+            <span class="fw-semibold">
+                QA/QC Approval Stage Only
+            </span>
+
+        </div>
+
+        <div class="d-flex flex-wrap gap-4 mb-3">
+
+            <div class="form-check">
+
+                <input type="radio"
+                       class="form-check-input"
+                       name="bmFinalDisposition"
+                       id="bmFinalPassed"
+                       value="PASSED"
+                       disabled />
+
+                <label class="form-check-label text-success fw-semibold"
+                       for="bmFinalPassed">
+                    Passed
+                </label>
+
+            </div>
+
+            <div class="form-check">
+
+                <input type="radio"
+                       class="form-check-input"
+                       name="bmFinalDisposition"
+                       id="bmFinalFailed"
+                       value="FAILED"
+                       disabled />
+
+                <label class="form-check-label text-danger fw-semibold"
+                       for="bmFinalFailed">
+                    Failed
+                </label>
+
+            </div>
+
+        </div>
+
+        <label class="form-label small">
+            Final Disposition Remarks
+        </label>
+
+        <textarea id="bmFinalDispositionRemarks"
+                  class="form-control"
+                  rows="3"
+                  placeholder="Recorded during final QA/QC approval"
+                  disabled></textarea>
+
+        <hr />
+
+        <div class="small text-muted">
+
+            Final disposition will be recommended by the
+            QC Assistant and approved by the QA/QC Manager.
+
+        </div>
+
+    </div>
+
+    <div class="alert alert-light border mt-4 mb-0">
+
+        <div class="d-flex align-items-center gap-3">
+
+            <i class="bi bi-info-circle fs-4 text-muted"></i>
+
+            <div>
+
+                <div class="fw-semibold">
+                    Manufacturing Record Master
+                </div>
+
+                <div class="small text-muted mt-1">
+
+                    Only the standard yield acceptance
+                    requirements are editable on this page.
+
+                    Actual finished product weights,
+                    yield calculations, production duration,
+                    inspection results and final approvals
+                    will be completed during production.
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

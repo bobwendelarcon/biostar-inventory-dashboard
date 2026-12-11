@@ -1,0 +1,651 @@
+﻿<style>
+    .mr-p3-section-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .mr-p3-table th {
+        background: #f5f7fa;
+        color: #475569;
+        font-size: 13px;
+        vertical-align: middle;
+    }
+
+    .mr-p3-table td {
+        vertical-align: middle;
+        font-size: 13px;
+    }
+
+    .mr-p3-table .form-control {
+        font-size: 13px;
+    }
+
+    .mr-p3-info {
+        background: #f5f7fa;
+        border: 1px solid #dce3ed;
+        border-radius: 8px;
+        padding: 16px;
+    }
+
+    .mr-p3-section-label {
+        background: #f1f5f9 !important;
+        font-weight: 600;
+        color: #334155;
+    }
+
+    .mr-p3-number {
+        width: 50px;
+        text-align: center;
+        color: #64748b;
+    }
+
+    .mr-p3-action {
+        width: 55px;
+        text-align: center;
+    }
+
+    .mr-p3-readonly {
+        background-color: #e9ecef !important;
+    }
+</style>
+
+<div id="mrPage3Content">
+
+    <!-- PAGE HEADER -->
+    <div class="d-flex justify-content-between
+                align-items-center mb-3">
+
+        <div>
+            <h5 class="fw-bold mb-1">
+                Page 3 — Line Clearance Checklist
+            </h5>
+
+            <small class="text-muted">
+                Common Manufacturing Record Template
+            </small>
+        </div>
+
+        <span class="badge bg-light text-dark border">
+            Common Page
+        </span>
+
+    </div>
+
+    <hr />
+
+    <!-- LINE CLEARANCE INFORMATION -->
+    <div class="mb-4">
+
+        <div class="mr-p3-section-title mb-2">
+            <i class="bi bi-building-gear me-2"></i>
+            Line Clearance Information
+        </div>
+
+        <p class="text-muted small mb-3">
+            These fields will be completed during
+            actual production.
+        </p>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">
+                    Product Line
+                </label>
+
+                <input type="text"
+                       class="form-control mr-p3-readonly"
+                       placeholder="Assigned during production"
+                       disabled />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">
+                    Mixer Number
+                </label>
+
+                <input type="text"
+                       class="form-control mr-p3-readonly"
+                       placeholder="Assigned during production"
+                       disabled />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">
+                    Previous Product
+                </label>
+
+                <input type="text"
+                       class="form-control mr-p3-readonly"
+                       placeholder="Previous production record"
+                       disabled />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">
+                    Batch No. Previous Product
+                </label>
+
+                <input type="text"
+                       class="form-control mr-p3-readonly"
+                       placeholder="Previous batch number"
+                       disabled />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">
+                    Time Started
+                </label>
+
+                <input type="time"
+                       class="form-control mr-p3-readonly"
+                       disabled />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">
+                    Time Finished
+                </label>
+
+                <input type="time"
+                       class="form-control mr-p3-readonly"
+                       disabled />
+            </div>
+
+        </div>
+
+    </div>
+
+    <hr />
+
+    <!-- PRODUCTION CHECKLIST -->
+    <div class="mb-4">
+
+        <div class="d-flex justify-content-between
+                    align-items-center mb-2">
+
+            <div class="mr-p3-section-title">
+                <i class="bi bi-clipboard-check me-2"></i>
+                Production Checklist
+            </div>
+
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    id="mrP3AddItem">
+
+                <i class="bi bi-plus-lg me-1"></i>
+                Add Item
+
+            </button>
+
+        </div>
+
+        <p class="text-muted small">
+            Define the standard line clearance
+            inspection items for this product.
+        </p>
+
+        <div class="table-responsive">
+
+            <table class="table table-bordered
+                          mr-p3-table mb-2">
+
+                <thead>
+                    <tr>
+                        <th class="mr-p3-number">No.</th>
+                        <th>Description</th>
+                        <th style="width: 210px;">
+                            Inspection Category
+                        </th>
+                        <th class="mr-p3-action"></th>
+                    </tr>
+                </thead>
+
+                <tbody id="mrP3ChecklistBody">
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <small class="text-muted"
+               id="mrP3RowCount">
+        </small>
+
+        <div class="alert alert-warning mt-3 mb-0">
+
+            <i class="bi bi-exclamation-triangle me-2"></i>
+
+            For any failed item, there must be
+            a corrective action.
+
+        </div>
+
+    </div>
+
+    <hr />
+
+    <!-- LINE CLEARANCE REMARKS -->
+    <div class="mb-4">
+
+        <div class="mr-p3-section-title mb-3">
+
+            <i class="bi bi-chat-left-text me-2"></i>
+            Line Clearance Remarks
+
+        </div>
+
+        <div class="mr-p3-info">
+
+            <div class="text-danger fw-semibold small mb-3">
+
+                IF THE LAST PRODUCT PRODUCED IS THE SAME
+                AS THIS PRODUCT NO LINE CLEARANCE NEEDED.
+
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+
+                    <label class="form-label">
+                        Last Product Produced
+                    </label>
+
+                    <input type="text"
+                           class="form-control mr-p3-readonly"
+                           placeholder="Completed during production"
+                           disabled />
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <label class="form-label">
+                        Remarks
+                    </label>
+
+                    <input type="text"
+                           class="form-control mr-p3-readonly"
+                           placeholder="Completed during production"
+                           disabled />
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <hr />
+
+    <!-- QUALITY CONTROL -->
+    <div class="mb-2">
+
+        <div class="mr-p3-section-title mb-3">
+
+            <i class="bi bi-shield-check me-2"></i>
+            Quality Control
+
+        </div>
+
+        <div class="mr-p3-info">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <i class="bi bi-lock text-muted fs-4"></i>
+
+                <div>
+
+                    <div class="fw-semibold">
+                        Production Stage Only
+                    </div>
+
+                    <small class="text-muted">
+
+                        Inspection results, corrective actions,
+                        personnel verification and QC approval
+                        will be completed during actual production.
+
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    (function () {
+
+        const container =
+            document.getElementById("mrPage3Content");
+
+        if (!container ||
+            container.dataset.initialized === "true") {
+            return;
+        }
+
+        container.dataset.initialized = "true";
+
+        const tbody =
+            document.getElementById("mrP3ChecklistBody");
+
+        const addButton =
+            document.getElementById("mrP3AddItem");
+
+        const rowCount =
+            document.getElementById("mrP3RowCount");
+
+        const maxRows = 13;
+
+        // ==========================================
+        // DEFAULT LINE CLEARANCE CHECKLIST
+        // ==========================================
+
+        const defaultChecklist = [
+
+            {
+                description: "CLEANLINESS OF THE MIXER",
+                category: "CLEANLINESS"
+            },
+            {
+                description: "CLEANLINESS OF UTENSILS",
+                category: "CLEANLINESS"
+            },
+            {
+                description: "CLEANLINESS OF CONTAINERS",
+                category: "CLEANLINESS"
+            },
+            {
+                description: "CLEANLINESS OF THE AREA",
+                category: "CLEANLINESS"
+            },
+            {
+                description: "CLEANLINESS OF EQUIPMENT",
+                category: "CLEANLINESS"
+            },
+            {
+                description:
+                    "Clearance of area from items not related to the current product.",
+                category: "CLEANLINESS"
+            },
+            {
+                description:
+                    "Clearance of area from materials/chemicals.",
+                category: "CLEANLINESS"
+            },
+            {
+                description:
+                    "WEIGHING SCALE (Calibrated & Operational)",
+                category: "EQUIPMENT"
+            },
+            {
+                description:
+                    "FILLING MACHINE (Clean & Operational)",
+                category: "EQUIPMENT"
+            },
+            {
+                description:
+                    "SEALER (Clean & Operational)",
+                category: "EQUIPMENT"
+            },
+            {
+                description:
+                    "SHRINK TUNNEL (Clean & Operational)",
+                category: "EQUIPMENT"
+            },
+            {
+                description:
+                    "Sieving Tool (Clean, intact & undamaged)",
+                category: "EQUIPMENT"
+            },
+            {
+                description:
+                    "BAG CLOSER/NEEDLE (Intact & functional)",
+                category: "EQUIPMENT"
+            }
+
+        ];
+
+        let checklist = defaultChecklist.map(
+            item => ({ ...item })
+        );
+
+        // ==========================================
+        // RENDER CHECKLIST
+        // ==========================================
+
+        function renderChecklist() {
+
+            tbody.innerHTML = "";
+
+            let previousCategory = "";
+
+            checklist.forEach(function (item, index) {
+
+                if (item.category !== previousCategory) {
+
+                    const sectionRow =
+                        document.createElement("tr");
+
+                    const sectionCell =
+                        document.createElement("td");
+
+                    sectionCell.colSpan = 4;
+
+                    sectionCell.className =
+                        "mr-p3-section-label";
+
+                    sectionCell.textContent =
+                        item.category === "EQUIPMENT"
+                            ? "Equipment Condition — Write N/A if equipment does not apply."
+                            : "Area and Equipment Cleanliness";
+
+                    sectionRow.appendChild(sectionCell);
+
+                    tbody.appendChild(sectionRow);
+
+                    previousCategory = item.category;
+                }
+
+                const row =
+                    document.createElement("tr");
+
+                row.innerHTML = `
+                    <td class="mr-p3-number">
+                        ${index + 1}
+                    </td>
+
+                    <td>
+                        <input type="text"
+                               class="form-control
+                                      mr-p3-description"
+                               placeholder="Enter checklist description..." />
+                    </td>
+
+                    <td>
+                        <select class="form-select
+                                       form-select-sm
+                                       mr-p3-category">
+
+                            <option value="CLEANLINESS">
+                                Cleanliness
+                            </option>
+
+                            <option value="EQUIPMENT">
+                                Equipment Condition
+                            </option>
+
+                        </select>
+                    </td>
+
+                    <td class="mr-p3-action">
+
+                        <button type="button"
+                                class="btn btn-outline-danger
+                                       btn-sm mr-p3-remove">
+
+                            <i class="bi bi-trash"></i>
+
+                        </button>
+
+                    </td>
+                `;
+
+                const descriptionInput =
+                    row.querySelector(
+                        ".mr-p3-description"
+                    );
+
+                const categoryInput =
+                    row.querySelector(
+                        ".mr-p3-category"
+                    );
+
+                const removeButton =
+                    row.querySelector(
+                        ".mr-p3-remove"
+                    );
+
+                descriptionInput.value =
+                    item.description;
+
+                categoryInput.value =
+                    item.category;
+
+                descriptionInput.addEventListener(
+                    "input",
+                    function () {
+
+                        checklist[index].description =
+                            this.value;
+
+                    }
+                );
+
+                categoryInput.addEventListener(
+                    "change",
+                    function () {
+
+                        checklist[index].category =
+                            this.value;
+
+                        sortChecklist();
+
+                        renderChecklist();
+
+                    }
+                );
+
+                removeButton.addEventListener(
+                    "click",
+                    function () {
+
+                        checklist.splice(index, 1);
+
+                        renderChecklist();
+
+                    }
+                );
+
+                tbody.appendChild(row);
+
+            });
+
+            rowCount.textContent =
+                `${checklist.length} of ${maxRows} checklist items`;
+
+            addButton.disabled =
+                checklist.length >= maxRows;
+
+        }
+
+        // ==========================================
+        // GROUP CHECKLIST
+        // ==========================================
+
+        function sortChecklist() {
+
+            checklist.sort(function (a, b) {
+
+                if (a.category === b.category) {
+                    return 0;
+                }
+
+                return a.category === "CLEANLINESS"
+                    ? -1
+                    : 1;
+
+            });
+
+        }
+
+        // ==========================================
+        // ADD CHECKLIST ITEM
+        // ==========================================
+
+        addButton.addEventListener(
+            "click",
+            function () {
+
+                if (checklist.length >= maxRows) {
+                    return;
+                }
+
+                checklist.push({
+
+                    description: "",
+                    category: "EQUIPMENT"
+
+                });
+
+                renderChecklist();
+
+            }
+        );
+
+        // ==========================================
+        // PREPARE DATA FOR FUTURE SAVE FUNCTION
+        // ==========================================
+
+        window.getMrPage3Data = function () {
+
+            return {
+
+                checklist: checklist.map(
+                    function (item, index) {
+
+                        return {
+
+                            sequence: index + 1,
+
+                            description:
+                                item.description.trim(),
+
+                            category:
+                                item.category
+
+                        };
+
+                    }
+                )
+
+            };
+
+        };
+
+        // ==========================================
+        // INITIALIZE
+        // ==========================================
+
+        renderChecklist();
+
+    })();
+</script>
