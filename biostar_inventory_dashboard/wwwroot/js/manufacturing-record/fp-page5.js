@@ -81,58 +81,26 @@ const fpPage5Defaults = {
 };
 
 
-// ======================================================
-// TEMPORARY SAMPLE PACKAGING MATERIALS
-// Replace with actual Material Master API later.
-// ======================================================
+let fpPackagingModalInstance = null;
+let fpPackagingTargetRow = null;
 
-const fpPackagingMaterialMaster = [
-    {
-        id: "PM-001",
-        name: "Small BNPI Kraft Bag",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 500, reserved: 100 },
-            "1": { onHand: 300, reserved: 50 }
-        }
-    },
-    {
-        id: "PM-002",
-        name: "25 kg Label",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 250, reserved: 50 },
-            "1": { onHand: 150, reserved: 30 }
-        }
-    },
-    {
-        id: "PM-003",
-        name: "PE Bag",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 100, reserved: 20 },
-            "1": { onHand: 50, reserved: 10 }
-        }
-    },
-    {
-        id: "PM-004",
-        name: "Thick Aluminum Foil",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 30, reserved: 10 },
-            "1": { onHand: 10, reserved: 5 }
-        }
-    },
-    {
-        id: "PM-005",
-        name: "Cable Tie",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 0, reserved: 0 },
-            "1": { onHand: 0, reserved: 0 }
-        }
-    }
-];
+let fpPackagingCurrentPage = 1;
+let fpPackagingTotalPages = 1;
+let fpPackagingItems = [];
+
+let fpPackagingSearchTimer = null;
+let fpPackagingRequestController = null;
+let fpPackagingRequestVersion = 0;
+
+let fpPackagingStockCache = new Map();
+let fpPackagingStockBranch = null;
+let fpPackagingStockLoaded = false;
+let fpPackagingStockLoading = false;
+let fpPackagingStockUpdatedAt = null;
+
+let fpPackagingStockController = null;
+let fpPackagingStockVersion = 0;
+
 
 
 // ======================================================
@@ -201,7 +169,7 @@ function removeFpPage5Row(button) {
 
     if (bodyId === "fpPackagingMaterialBody") {
 
-        refreshFpPackagingStock();
+        renderFpPackagingStock();
     }
 }
 
@@ -370,30 +338,19 @@ function addFpPackagingInstruction(
 // PACKAGING MATERIALS
 // ======================================================
 
+
 function addFpPackagingMaterial(
     materialId = "",
-    requiredQty = ""
+    requiredQty = "",
+    materialName = "",
+    materialCode = "",
+    uom = ""
 ) {
-
     const body = document.getElementById(
         "fpPackagingMaterialBody"
     );
 
     if (!body) return;
-
-    const options = fpPackagingMaterialMaster.map(material => {
-
-        const selected =
-            material.id === materialId ? "selected" : "";
-
-        return `
-            <option value="${fp5Escape(material.id)}"
-                    ${selected}>
-                ${fp5Escape(material.name)}
-            </option>
-        `;
-
-    }).join("");
 
     const row = document.createElement("tr");
 
@@ -401,17 +358,34 @@ function addFpPackagingMaterial(
         <td class="text-center text-muted"></td>
 
         <td>
-            <select
-                class="form-select form-select-sm fp-pm-material"
-                onchange="refreshFpPackagingStock()">
+            <input type="hidden"
+                   class="fp-pm-material"
+                   value="${fp5Escape(materialId)}" />
 
-                <option value="">
-                    Select Packaging Material
-                </option>
+            <input type="hidden"
+                   class="fp-pm-material-name"
+                   value="${fp5Escape(materialName)}" />
 
-                ${options}
+            <input type="hidden"
+                   class="fp-pm-material-code"
+                   value="${fp5Escape(materialCode)}" />
 
-            </select>
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm w-100 text-start"
+                    onclick="openFpPackagingMaterialModal(this)">
+
+                <div class="fp-pm-display-name">
+                    ${fp5Escape(
+        materialName || "Select Packaging Material"
+    )}
+                </div>
+
+                <div class="fp-pm-display-code small text-muted
+                    ${materialCode ? "" : "d-none"}">
+                    ${fp5Escape(materialCode)}
+                </div>
+
+            </button>
         </td>
 
         <td>
@@ -421,24 +395,25 @@ function addFpPackagingMaterial(
                    value="${fp5Escape(requiredQty)}"
                    class="form-control form-control-sm fp-pm-qty"
                    placeholder="0"
-                   oninput="refreshFpPackagingStock()" />
+                   oninput="renderFpPackagingStock()" />
         </td>
 
         <td>
             <input class="form-control form-control-sm fp-pm-uom"
-                   disabled />
+                   value="${fp5Escape(uom)}"
+                   readonly />
         </td>
 
         <td class="text-end fp-pm-onhand">—</td>
-
-        <td class="text-end fp-pm-reserved">—</td>
 
         <td class="text-end fp-pm-available">—</td>
 
         <td class="text-end fp-pm-shortage">—</td>
 
         <td class="text-center fp-pm-status">
-            <span class="badge bg-secondary">Pending</span>
+            <span class="badge bg-secondary">
+                Pending
+            </span>
         </td>
 
         <td class="text-center">
@@ -450,187 +425,915 @@ function addFpPackagingMaterial(
 
     renumberFpPage5Rows(body.id);
 
-    refreshFpPackagingStock();
+    renderFpPackagingStock();
+
+    return row;
 }
+
+
+
+async function loadFpPackagingWarehouses(
+    selectedBranchId = "BR1"
+) {
+    const select = document.getElementById(
+        "fpPackagingWarehouse"
+    );
+
+    if (!select) return;
+
+    select.disabled = true;
+
+    try {
+        const response = await fetch(
+            "/ManufacturingRecord/branches",
+            {
+                credentials: "same-origin",
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to load warehouses.");
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result)) {
+            throw new Error("Invalid warehouse response.");
+        }
+
+        const branches = result
+            .filter(x =>
+                x.is_deleted === false &&
+                x.branch_id &&
+                x.branch_name
+            )
+            .sort((a, b) =>
+                a.branch_name.localeCompare(b.branch_name)
+            );
+
+        select.innerHTML = "";
+
+        select.add(new Option(
+            "All Warehouses",
+            "ALL"
+        ));
+
+        branches.forEach(branch => {
+            select.add(new Option(
+                branch.branch_name,
+                branch.branch_id
+            ));
+        });
+
+        select.value = branches.some(
+            x => x.branch_id === selectedBranchId
+        )
+            ? selectedBranchId
+            : "ALL";
+
+        select.disabled = false;
+
+        await refreshFpPackagingStock(true);
+
+    } catch (error) {
+        console.error(error);
+
+        select.innerHTML =
+            '<option value="">Failed to load warehouses</option>';
+
+        document.getElementById(
+            "fpPackagingStockUpdated"
+        ).textContent = "Warehouse data unavailable.";
+    }
+}
+
+
+function openFpPackagingMaterialModal(button) {
+
+    fpPackagingTargetRow = button.closest("tr");
+
+    const modal = document.getElementById(
+        "fpPackagingMaterialModal"
+    );
+
+    if (!modal) return;
+
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+
+    fpPackagingModalInstance =
+        bootstrap.Modal.getOrCreateInstance(modal);
+
+    document.getElementById(
+        "fpPackagingMaterialKeyword"
+    ).value = "";
+
+    fpPackagingCurrentPage = 1;
+    fpPackagingTotalPages = 1;
+
+    fpPackagingModalInstance.show();
+
+    loadFpPackagingMaterials(1);
+}
+
+
+function scheduleFpPackagingMaterialSearch() {
+
+    clearTimeout(fpPackagingSearchTimer);
+
+    fpPackagingSearchTimer = setTimeout(() => {
+        loadFpPackagingMaterials(1);
+    }, 350);
+}
+
+
+async function loadFpPackagingMaterials(page = 1) {
+
+    clearTimeout(fpPackagingSearchTimer);
+
+    const keyword = document.getElementById(
+        "fpPackagingMaterialKeyword"
+    ).value.trim();
+
+    const body = document.getElementById(
+        "fpPackagingMaterialTableBody"
+    );
+
+    const previous = document.getElementById(
+        "fpPackagingMaterialPrevious"
+    );
+
+    const next = document.getElementById(
+        "fpPackagingMaterialNext"
+    );
+
+    const count = document.getElementById(
+        "fpPackagingMaterialRecordCount"
+    );
+
+    const requestVersion = ++fpPackagingRequestVersion;
+
+    if (fpPackagingRequestController) {
+        fpPackagingRequestController.abort();
+    }
+
+    fpPackagingRequestController =
+        new AbortController();
+
+    const signal =
+        fpPackagingRequestController.signal;
+
+    page = Math.max(1, page);
+
+    fpPackagingItems = [];
+
+    previous.disabled = true;
+    next.disabled = true;
+
+    count.textContent = "Loading materials...";
+
+    body.innerHTML = `
+        <tr>
+            <td colspan="6"
+                class="text-center py-4">
+
+                <div class="spinner-border spinner-border-sm
+                            text-primary me-2"></div>
+
+                Loading packaging materials...
+            </td>
+        </tr>
+    `;
+
+    try {
+
+        const params = new URLSearchParams({
+            search: keyword,
+            page: page,
+            categoryId: 1
+        });
+
+        const response = await fetch(
+            `/ManufacturingRecord/materials?${params}`,
+            {
+                credentials: "same-origin",
+                cache: "no-store",
+                signal: signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Failed to load packaging materials."
+            );
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result.data)) {
+            throw new Error("Invalid material response.");
+        }
+
+        await refreshFpPackagingStock();
+
+        if (requestVersion !== fpPackagingRequestVersion) {
+            return;
+        }
+
+        fpPackagingItems = result.data.filter(
+            x =>
+                x.is_active === true &&
+                Number(x.material_category_id) === 1
+        );
+
+        fpPackagingCurrentPage =
+            Number(result.page) || page;
+
+        fpPackagingTotalPages = Math.max(
+            1,
+            Math.ceil(
+                Number(result.total) /
+                (Number(result.pageSize) || 20)
+            )
+        );
+
+        renderFpPackagingMaterialResults();
+
+        count.textContent =
+            `${fpPackagingItems.length} selectable on this page` +
+            ` | ${result.total} total matches`;
+
+        document.getElementById(
+            "fpPackagingMaterialPageIndicator"
+        ).textContent =
+            `Page ${fpPackagingCurrentPage} of ` +
+            `${fpPackagingTotalPages}`;
+
+        previous.disabled =
+            fpPackagingCurrentPage <= 1;
+
+        next.disabled =
+            fpPackagingCurrentPage >= fpPackagingTotalPages;
+
+    } catch (error) {
+
+        if (
+            error.name === "AbortError" ||
+            requestVersion !== fpPackagingRequestVersion
+        ) {
+            return;
+        }
+
+        console.error(error);
+
+        count.textContent = "Unable to load materials.";
+
+        body.innerHTML = `
+            <tr>
+                <td colspan="6"
+                    class="text-center text-danger py-4">
+                    Failed to load packaging materials.
+                    Please try again.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+function renderFpPackagingMaterialResults() {
+
+    const body = document.getElementById(
+        "fpPackagingMaterialTableBody"
+    );
+
+    if (!body) return;
+
+    if (fpPackagingItems.length === 0) {
+
+        body.innerHTML = `
+            <tr>
+                <td colspan="6"
+                    class="text-center text-muted py-4">
+                    No packaging materials found.
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    body.innerHTML = fpPackagingItems.map(
+        (material, index) => {
+
+            const stock = fpPackagingStockCache.get(
+                Number(material.material_id)
+            );
+
+            let availableText = "—";
+            let availableClass = "text-muted";
+
+            let status = `
+                <span class="badge bg-secondary">
+                    Unknown
+                </span>
+            `;
+
+            if (fpPackagingStockLoading) {
+
+                status = `
+                    <span class="badge bg-secondary">
+                        Checking
+                    </span>
+                `;
+
+            } else if (stock && fpPackagingStockLoaded) {
+
+                availableText =
+                    stock.available.toFixed(3);
+
+                if (stock.available > 0) {
+
+                    availableClass = "text-success";
+
+                    status = `
+                        <span class="badge bg-success">
+                            In Stock
+                        </span>
+                    `;
+
+                } else {
+
+                    availableClass = "text-danger";
+
+                    status = `
+                        <span class="badge bg-danger">
+                            No Stock
+                        </span>
+                    `;
+                }
+            }
+
+            return `
+                <tr class="fp-pm-selectable"
+                    tabindex="0"
+                    onclick="confirmFpPackagingMaterial(${index})"
+                    onkeydown="
+                        if(event.key === 'Enter' ||
+                           event.key === ' ') {
+                            event.preventDefault();
+                            confirmFpPackagingMaterial(${index});
+                        }
+                    ">
+
+                    <td>
+                        ${fp5Escape(material.material_code)}
+                    </td>
+
+                    <td>
+                        ${fp5Escape(material.material_name)}
+
+                        <div class="small text-muted">
+                            ID: ${fp5Escape(material.material_id)}
+                        </div>
+                    </td>
+
+                    <td>
+                        ${fp5Escape(material.category_name)}
+
+                        <div class="small text-muted">
+                            ${fp5Escape(
+                material.subcategory_name
+            )}
+                        </div>
+                    </td>
+
+                    <td class="text-center">
+                        ${fp5Escape(material.uom)}
+                    </td>
+
+                    <td class="text-end ${availableClass}">
+                        ${availableText}
+                    </td>
+
+                    <td class="text-center">
+                        ${status}
+                    </td>
+
+                </tr>
+            `;
+        }
+    ).join("");
+}
+
+function confirmFpPackagingMaterial(index) {
+
+    const material = fpPackagingItems[index];
+    const row = fpPackagingTargetRow;
+
+    if (!material || !row || !row.isConnected) {
+        return;
+    }
+
+    const materialInput = row.querySelector(
+        ".fp-pm-material"
+    );
+
+    const qtyInput = row.querySelector(
+        ".fp-pm-qty"
+    );
+
+    const previousId = materialInput.value;
+
+    materialInput.value = material.material_id;
+
+    row.querySelector(
+        ".fp-pm-material-name"
+    ).value = material.material_name;
+
+    row.querySelector(
+        ".fp-pm-material-code"
+    ).value = material.material_code;
+
+    row.querySelector(
+        ".fp-pm-uom"
+    ).value = material.uom || "";
+
+    row.querySelector(
+        ".fp-pm-display-name"
+    ).textContent = material.material_name;
+
+    const codeDisplay = row.querySelector(
+        ".fp-pm-display-code"
+    );
+
+    codeDisplay.textContent = material.material_code;
+
+    codeDisplay.classList.remove("d-none");
+
+    if (previousId !== String(material.material_id)) {
+        qtyInput.value = "";
+    }
+
+    fpPackagingTargetRow = null;
+
+    const modal = document.getElementById(
+        "fpPackagingMaterialModal"
+    );
+
+    modal.addEventListener(
+        "hidden.bs.modal",
+        () => {
+            if (qtyInput.isConnected) {
+                qtyInput.focus();
+            }
+        },
+        { once: true }
+    );
+
+    fpPackagingModalInstance.hide();
+
+    refreshFpPackagingStock(true);
+}
+
+
+
 
 
 // ======================================================
 // PACKAGING STOCK AVAILABILITY
 // ======================================================
 
-function refreshFpPackagingStock() {
-
-    const body = document.getElementById(
-        "fpPackagingMaterialBody"
-    );
+async function refreshFpPackagingStock(manualRefresh = false) {
 
     const warehouse = document.getElementById(
         "fpPackagingWarehouse"
     );
 
-    if (!body || !warehouse) return;
+    if (!warehouse) return;
 
-    const warehouseId = warehouse.value;
+    const branchId = warehouse.value;
+
+    if (!branchId) {
+        renderFpPackagingStock();
+        return;
+    }
+
+    const branchChanged =
+        fpPackagingStockBranch !== branchId;
+
+    const needsReload =
+        manualRefresh ||
+        branchChanged ||
+        (!fpPackagingStockLoaded &&
+            !fpPackagingStockLoading);
+
+    if (!needsReload) {
+        renderFpPackagingStock();
+        return;
+    }
+
+    const version = ++fpPackagingStockVersion;
+
+    if (fpPackagingStockController) {
+        fpPackagingStockController.abort();
+    }
+
+    fpPackagingStockController =
+        new AbortController();
+
+    fpPackagingStockBranch = branchId;
+    fpPackagingStockCache = new Map();
+    fpPackagingStockLoaded = false;
+    fpPackagingStockLoading = true;
+    fpPackagingStockUpdatedAt = null;
+
+    renderFpPackagingStock();
+
+    try {
+
+        const params = new URLSearchParams({
+            branchId: branchId,
+            categoryId: 1
+        });
+
+        const response = await fetch(
+            `/ManufacturingRecord/material-stock?${params}`,
+            {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {
+                    "Accept": "application/json"
+                },
+                signal: fpPackagingStockController.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Failed to retrieve packaging stock."
+            );
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result.items)) {
+            throw new Error(
+                "Invalid packaging inventory response."
+            );
+        }
+
+        if (version !== fpPackagingStockVersion) {
+            return;
+        }
+
+        const stockMap = new Map();
+
+        result.items.forEach(item => {
+
+            const materialId = Number(item.materialId);
+
+            const onHand = item.onHandQuantity;
+            const available = item.availableQuantity;
+            const expired = item.expiredQuantity;
+
+            if (
+                !Number.isInteger(materialId) ||
+                materialId <= 0 ||
+                !Number.isFinite(onHand) ||
+                !Number.isFinite(available)
+            ) {
+                return;
+            }
+
+            stockMap.set(materialId, {
+                onHand: onHand,
+                available: Math.max(0, available),
+                expired: Number.isFinite(expired)
+                    ? expired
+                    : 0
+            });
+        });
+
+        fpPackagingStockCache = stockMap;
+        fpPackagingStockLoaded = true;
+        fpPackagingStockUpdatedAt = new Date();
+
+    } catch (error) {
+
+        if (
+            error.name === "AbortError" ||
+            version !== fpPackagingStockVersion
+        ) {
+            return;
+        }
+
+        console.error(
+            "FP packaging stock error:",
+            error
+        );
+
+        fpPackagingStockCache = new Map();
+        fpPackagingStockLoaded = false;
+        fpPackagingStockUpdatedAt = null;
+
+    } finally {
+
+        if (version === fpPackagingStockVersion) {
+
+            fpPackagingStockLoading = false;
+
+            renderFpPackagingStock();
+
+            if (fpPackagingItems.length > 0) {
+                renderFpPackagingMaterialResults();
+            }
+        }
+    }
+}
+
+
+function formatFpPackagingQuantity(value) {
+
+    return Number(value).toLocaleString("en-US", {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    });
+}
+
+function renderFpPackagingStock() {
+
+    const body = document.getElementById(
+        "fpPackagingMaterialBody"
+    );
+
+    if (!body) return;
 
     const rows = Array.from(body.rows);
 
     const requiredByMaterial = new Map();
+    const materialStatuses = new Map();
 
-    const countedMaterials = new Set();
-
-    let requiredCount = 0;
     let availableCount = 0;
     let insufficientCount = 0;
     let noStockCount = 0;
+    let unknownCount = 0;
 
-
-    // Combine duplicate material requirements.
+    // ==========================================
+    // COMBINE DUPLICATE MATERIAL REQUIREMENTS
+    // ==========================================
 
     rows.forEach(row => {
 
-        const materialId =
-            row.querySelector(".fp-pm-material").value;
-
-        const qty = Math.max(
-            0,
-            Number(row.querySelector(".fp-pm-qty").value) || 0
+        const materialId = Number(
+            row.querySelector(".fp-pm-material").value
         );
 
-        if (!materialId || qty <= 0) return;
+        const qty = Number(
+            row.querySelector(".fp-pm-qty").value
+        );
+
+        if (
+            !Number.isInteger(materialId) ||
+            materialId <= 0 ||
+            !Number.isFinite(qty) ||
+            qty <= 0
+        ) {
+            return;
+        }
 
         requiredByMaterial.set(
             materialId,
-            (requiredByMaterial.get(materialId) || 0) + qty
+            (requiredByMaterial.get(materialId) || 0)
+            + qty
         );
     });
 
 
-    // Evaluate stock per material.
+    // ==========================================
+    // EVALUATE EACH UNIQUE MATERIAL
+    // ==========================================
+
+    requiredByMaterial.forEach(
+        (requiredQty, materialId) => {
+
+            const stock =
+                fpPackagingStockCache.get(materialId);
+
+            let status = "UNKNOWN";
+
+            if (
+                !fpPackagingStockLoaded ||
+                fpPackagingStockLoading ||
+                !stock
+            ) {
+
+                unknownCount++;
+
+            } else if (stock.available <= 0) {
+
+                status = "NO_STOCK";
+                noStockCount++;
+
+            } else if (
+                requiredQty - stock.available > 0.000001
+            ) {
+
+                status = "INSUFFICIENT";
+                insufficientCount++;
+
+            } else {
+
+                status = "AVAILABLE";
+                availableCount++;
+            }
+
+            materialStatuses.set(
+                materialId,
+                status
+            );
+        }
+    );
+
+
+    // ==========================================
+    // UPDATE EACH MATERIAL ROW
+    // ==========================================
 
     rows.forEach(row => {
 
-        const materialId =
-            row.querySelector(".fp-pm-material").value;
-
-        const qty = Math.max(
-            0,
-            Number(row.querySelector(".fp-pm-qty").value) || 0
+        const materialId = Number(
+            row.querySelector(".fp-pm-material").value
         );
 
-        const material = fpPackagingMaterialMaster.find(
-            x => x.id === materialId
+        const qty = Number(
+            row.querySelector(".fp-pm-qty").value
         );
 
-        const uom = row.querySelector(".fp-pm-uom");
-        const onHandCell = row.querySelector(".fp-pm-onhand");
-        const reservedCell = row.querySelector(".fp-pm-reserved");
-        const availableCell = row.querySelector(".fp-pm-available");
-        const shortageCell = row.querySelector(".fp-pm-shortage");
-        const statusCell = row.querySelector(".fp-pm-status");
+        const onHandCell = row.querySelector(
+            ".fp-pm-onhand"
+        );
+
+        const availableCell = row.querySelector(
+            ".fp-pm-available"
+        );
+
+        const shortageCell = row.querySelector(
+            ".fp-pm-shortage"
+        );
+
+        const statusCell = row.querySelector(
+            ".fp-pm-status"
+        );
+
+        // Reset previous display.
 
         row.classList.remove(
             "table-warning",
             "table-danger"
         );
 
-        shortageCell.classList.remove("text-danger");
-
-        if (!material) {
-
-            uom.value = "";
-
-            onHandCell.textContent = "—";
-            reservedCell.textContent = "—";
-            availableCell.textContent = "—";
-            shortageCell.textContent = "—";
-
-            statusCell.innerHTML = `
-                <span class="badge bg-secondary">Pending</span>
-            `;
-
-            return;
-        }
-
-        const stock = material.stock[warehouseId];
-
-        uom.value = material.uom;
-
-        if (!stock) {
-
-            onHandCell.textContent = "—";
-            reservedCell.textContent = "—";
-            availableCell.textContent = "—";
-            shortageCell.textContent = "—";
-
-            statusCell.innerHTML = `
-                <span class="badge bg-secondary">Unknown</span>
-            `;
-
-            return;
-        }
-
-        const onHand = stock.onHand;
-        const reserved = stock.reserved;
-
-        const available = Math.max(
-            0,
-            onHand - reserved
+        availableCell.classList.remove(
+            "text-success",
+            "text-danger",
+            "text-warning"
         );
 
-        onHandCell.textContent = onHand.toFixed(3);
-        reservedCell.textContent = reserved.toFixed(3);
-        availableCell.textContent = available.toFixed(3);
+        shortageCell.classList.remove(
+            "text-danger",
+            "fw-bold"
+        );
 
-        if (qty <= 0) {
+        onHandCell.textContent = "—";
+        availableCell.textContent = "—";
+        shortageCell.textContent = "—";
 
-            shortageCell.textContent = "—";
+        shortageCell.removeAttribute("title");
+
+
+        // No material selected.
+
+        if (!materialId) {
 
             statusCell.innerHTML = `
-                <span class="badge bg-secondary">Pending</span>
+                <span class="badge bg-secondary">
+                    Pending
+                </span>
             `;
 
             return;
         }
+
+
+        // Inventory is currently loading.
+
+        if (fpPackagingStockLoading) {
+
+            statusCell.innerHTML = `
+                <span class="badge bg-secondary">
+                    Checking
+                </span>
+            `;
+
+            return;
+        }
+
+
+        const stock =
+            fpPackagingStockCache.get(materialId);
+
+
+        // Unknown stock must not be treated as zero.
+
+        if (!fpPackagingStockLoaded || !stock) {
+
+            statusCell.innerHTML = `
+                <span class="badge bg-secondary">
+                    Unknown
+                </span>
+            `;
+
+            return;
+        }
+
+
+        // Display actual stock quantities.
+
+        onHandCell.textContent =
+            formatFpPackagingQuantity(stock.onHand);
+
+        availableCell.textContent =
+            formatFpPackagingQuantity(stock.available);
+
+        availableCell.classList.add(
+            stock.available > 0
+                ? "text-success"
+                : "text-danger"
+        );
+
+
+        // Material selected but no required quantity.
+
+        if (!Number.isFinite(qty) || qty <= 0) {
+
+            statusCell.innerHTML = `
+                <span class="badge bg-secondary">
+                    Enter Qty
+                </span>
+            `;
+
+            return;
+        }
+
+
+        // Use combined required quantity for duplicates.
 
         const totalRequired =
             requiredByMaterial.get(materialId) || 0;
 
         const shortage = Math.max(
             0,
-            totalRequired - available
+            totalRequired - stock.available
         );
 
-        shortageCell.textContent = shortage.toFixed(3);
+        shortageCell.textContent =
+            formatFpPackagingQuantity(shortage);
 
-        const firstOccurrence =
-            !countedMaterials.has(materialId);
+        shortageCell.title =
+            "Combined required quantity: " +
+            formatFpPackagingQuantity(totalRequired);
 
-        if (firstOccurrence) {
 
-            requiredCount++;
+        const status =
+            materialStatuses.get(materialId);
 
-            countedMaterials.add(materialId);
-        }
 
-        if (available <= 0) {
-
-            if (firstOccurrence) noStockCount++;
+        if (status === "NO_STOCK") {
 
             row.classList.add("table-danger");
 
-            shortageCell.classList.add("text-danger");
+            shortageCell.classList.add(
+                "text-danger",
+                "fw-bold"
+            );
 
             statusCell.innerHTML = `
-                <span class="badge bg-danger">No Stock</span>
+                <span class="badge bg-danger">
+                    No Stock
+                </span>
             `;
 
-        } else if (shortage > 0.000001) {
-
-            if (firstOccurrence) insufficientCount++;
+        } else if (status === "INSUFFICIENT") {
 
             row.classList.add("table-warning");
 
-            shortageCell.classList.add("text-danger");
+            shortageCell.classList.add(
+                "text-danger",
+                "fw-bold"
+            );
 
             statusCell.innerHTML = `
                 <span class="badge bg-warning text-dark">
@@ -638,20 +1341,24 @@ function refreshFpPackagingStock() {
                 </span>
             `;
 
-        } else {
-
-            if (firstOccurrence) availableCount++;
+        } else if (status === "AVAILABLE") {
 
             statusCell.innerHTML = `
-                <span class="badge bg-success">Available</span>
+                <span class="badge bg-success">
+                    Available
+                </span>
             `;
         }
     });
 
 
+    // ==========================================
+    // UPDATE SUMMARY CARDS
+    // ==========================================
+
     document.getElementById(
         "fpPackagingRequiredCount"
-    ).textContent = requiredCount;
+    ).textContent = requiredByMaterial.size;
 
     document.getElementById(
         "fpPackagingAvailableCount"
@@ -666,6 +1373,10 @@ function refreshFpPackagingStock() {
     ).textContent = noStockCount;
 
 
+    // ==========================================
+    // SHORTAGE WARNING
+    // ==========================================
+
     const warning = document.getElementById(
         "fpPackagingShortageWarning"
     );
@@ -673,21 +1384,69 @@ function refreshFpPackagingStock() {
     const shortageCount =
         insufficientCount + noStockCount;
 
+    const messages = [];
+
+    if (shortageCount > 0) {
+
+        messages.push(
+            `${shortageCount} packaging material(s) ` +
+            `have insufficient usable stock.`
+        );
+    }
+
+    if (unknownCount > 0) {
+
+        messages.push(
+            fpPackagingStockLoading
+                ? `Checking stock for ${unknownCount} material(s).`
+                : `Stock availability could not be verified ` +
+                `for ${unknownCount} material(s).`
+        );
+    }
+
     warning.classList.toggle(
         "d-none",
-        shortageCount === 0
+        messages.length === 0
     );
 
-    warning.textContent =
-        `${shortageCount} packaging material(s) have insufficient usable stock. ` +
-        `You can still save this Manufacturing Record Master.`;
+    warning.textContent = messages.length > 0
+        ? messages.join(" ") +
+        " You can still save this Manufacturing Record Master."
+        : "";
 
 
-    document.getElementById(
+    // ==========================================
+    // STOCK UPDATE TIMESTAMP
+    // ==========================================
+
+    const stockUpdated = document.getElementById(
         "fpPackagingStockUpdated"
-    ).textContent =
-        "Sample stock recalculated: " +
-        new Date().toLocaleTimeString();
+    );
+
+    if (fpPackagingStockLoading) {
+
+        stockUpdated.textContent =
+            "Checking inventory availability...";
+
+    } else if (
+        fpPackagingStockLoaded &&
+        fpPackagingStockUpdatedAt
+    ) {
+
+        stockUpdated.textContent =
+            "Stock updated: " +
+            fpPackagingStockUpdatedAt.toLocaleString(
+                "en-US",
+                {
+                    timeZone: "Asia/Manila"
+                }
+            );
+
+    } else {
+
+        stockUpdated.textContent =
+            "Stock availability not verified.";
+    }
 }
 
 
@@ -832,15 +1591,12 @@ function initializeFpPage5() {
     });
 
 
-    // Illustrative planned quantities based on sample issued quantities; verify per master.
-
-    addFpPackagingMaterial("PM-001", 20);
-    addFpPackagingMaterial("PM-002", 21);
-
+    // Initial blank packaging material rows.
+    addFpPackagingMaterial();
+    addFpPackagingMaterial();
 
     initializeFpPackagingQc();
-
-    refreshFpPackagingStock();
+    loadFpPackagingWarehouses();
 }
 
 

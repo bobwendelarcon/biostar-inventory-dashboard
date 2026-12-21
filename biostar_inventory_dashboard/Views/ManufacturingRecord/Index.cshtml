@@ -639,31 +639,31 @@
     // FORMAT BATCH SIZE
     // ==========================================
 
-    function formatMrBatchSize(record) {
+      function formatMrBatchSize(record) {
 
-        if (record.batchSize === null ||
-            record.batchSize === undefined) {
+        // Prioritize the new manual text field.
+        const batchSizeText =
+            String(record.batchSizeText ?? "").trim();
 
-            return "—";
+        if (batchSizeText) {
+            return batchSizeText;
         }
 
-        const quantity = Number(record.batchSize);
+        // Backward compatibility for older MR records.
+        const batchSize = record.batchSize;
 
-        if (!Number.isFinite(quantity)) {
-            return "—";
+        const batchUom =
+            String(record.batchUom ?? "").trim();
+
+        if (batchSize !== null &&
+            batchSize !== undefined &&
+            batchSize !== "") {
+
+            return `${batchSize} ${batchUom}`.trim();
         }
 
-        const formatted = quantity.toLocaleString(
-            "en-US",
-            {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 4
-            }
-        );
-
-        return `${formatted} ${record.batchUom || ""}`.trim();
+        return "—";
     }
-
 
     // ==========================================
     // STATUS BADGE

@@ -122,6 +122,21 @@
         text-align: right;
     }
 
+    .mr-material-selectable {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+        .mr-material-selectable:hover > td,
+        .mr-material-selectable:focus > td {
+            background-color: #e7f1ff !important;
+        }
+
+        .mr-material-selectable:focus-visible {
+            outline: 2px solid #0d6efd;
+            outline-offset: -2px;
+        }
+
 </style>
 
 
@@ -296,14 +311,11 @@
 
                 <select id="mrSourceWarehouse"
                         class="form-select"
-                        onchange="refreshMrMaterialStock()">
+                        onchange="onMrSourceWarehouseChanged()"
+                        disabled>
 
-                    <option value="1">
-                        MALAMIG
-                    </option>
-
-                    <option value="ALL">
-                        All Warehouses
+                    <option value="">
+                        Loading warehouses...
                     </option>
 
                 </select>
@@ -330,7 +342,7 @@
                 <div class="text-muted small"
                      id="mrStockLastUpdated">
 
-                    Sample inventory data
+                    Live inventory checking not yet connected.
 
                 </div>
 
@@ -471,10 +483,7 @@
                         On Hand
                     </th>
 
-                    <th class="text-end">
-                        Reserved
-                    </th>
-
+                   
                     <th class="text-end">
                         Available
                     </th>
@@ -599,6 +608,184 @@
 </div>
 
 
+<!-- ==========================================
+     MR RAW MATERIAL SELECTION MODAL
+     ========================================== -->
+
+<div class="modal fade"
+     id="mrMaterialModal"
+     tabindex="-1"
+     aria-labelledby="mrMaterialModalTitle"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+
+        <div class="modal-content">
+
+            <!-- HEADER -->
+            <div class="modal-header">
+
+                <h5 class="modal-title"
+                    id="mrMaterialModalTitle">
+
+                    <i class="bi bi-box-seam me-2"></i>
+                    Select Raw Material
+
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal">
+                </button>
+
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body">
+
+                <!-- SEARCH -->
+                <div class="input-group mb-3">
+
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+
+                    <input type="text"
+                           id="mrMaterialKeyword"
+                           class="form-control"
+                           placeholder="Search material name or code..."
+                           autocomplete="off"
+                           oninput="scheduleMrMaterialSearch()" />
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            onclick="loadMrMaterials(1)">
+
+                        Search
+
+                    </button>
+
+                </div>
+
+                <!-- MATERIAL TABLE -->
+                <div class="table-responsive">
+
+                    <table class="table table-bordered
+                                  table-hover align-middle mb-0">
+
+                        <thead class="table-light">
+
+                            <tr>
+
+                                <th style="width:18%;">
+                                    Material Code
+                                </th>
+
+                                <th>
+                                    Material Name
+                                </th>
+
+                                <th style="width:22%;">
+                                    Category
+                                </th>
+
+                                <th style="width:10%;"
+                                    class="text-center">
+                                    UOM
+                                </th>
+
+                                <th style="width:15%;"
+                                    class="text-end">
+                                    Available Stock
+                                </th>
+
+                                <th style="width:12%;"
+                                    class="text-center">
+                                    Status
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="mrMaterialTableBody">
+
+                            <tr>
+                                <td colspan="6"
+                                    class="text-center text-muted py-4">
+
+                                    Search for a material.
+
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="modal-footer
+                        justify-content-between">
+
+                <small class="text-muted"
+                       id="mrMaterialRecordCount">
+
+                    0 materials
+
+                </small>
+
+                <div class="d-flex align-items-center gap-2">
+
+                    <button type="button"
+                            id="mrMaterialPrevious"
+                            class="btn btn-sm btn-outline-secondary"
+                            onclick="loadMrMaterials(mrMaterialCurrentPage - 1)"
+                            disabled>
+
+                        <i class="bi bi-chevron-left"></i>
+
+                    </button>
+
+                    <span id="mrMaterialPageIndicator"
+                          class="small">
+
+                        Page 1 of 1
+
+                    </span>
+
+                    <button type="button"
+                            id="mrMaterialNext"
+                            class="btn btn-sm btn-outline-secondary"
+                            onclick="loadMrMaterials(mrMaterialCurrentPage + 1)"
+                            disabled>
+
+                        <i class="bi bi-chevron-right"></i>
+
+                    </button>
+
+                </div>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+
+                    Close
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
 <script>
 
     // ==========================================
@@ -609,145 +796,25 @@
 
     const MAX_DISPENSING_MATERIALS = 22;
 
-
-    // ==========================================
-    // TEMPORARY MATERIAL MASTER
-    //
-    // Replace with actual Material Master API
-    // during backend integration.
+        // ==========================================
+    // LIVE INVENTORY CACHE
     // ==========================================
 
-    const mrSampleMaterials = [
+    let mrStockCache = new Map();
 
-        {
-            id: 1,
-            code: "RM-001",
-            name: "Amoxicillin HCL",
-            uom: "kg"
-        },
+    let mrStockCacheBranch = null;
 
-        {
-            id: 2,
-            code: "RM-002",
-            name: "Lactose",
-            uom: "kg"
-        },
+    let mrStockLoaded = false;
 
-        {
-            id: 3,
-            code: "RM-003",
-            name: "Dextrose",
-            uom: "kg"
-        },
+    let mrStockLoading = false;
 
-        {
-            id: 4,
-            code: "RM-004",
-            name: "Flavoring",
-            uom: "kg"
-        },
+    let mrStockUpdatedAt = null;
 
-        {
-            id: 5,
-            code: "RM-005",
-            name: "Vitamin C",
-            uom: "kg"
-        },
+    let mrStockRequestController = null;
 
-        {
-            id: 6,
-            code: "RM-006",
-            name: "Purified Water",
-            uom: "L"
-        }
-
-    ];
+    let mrStockRequestVersion = 0;
 
 
-    // ==========================================
-    // TEMPORARY RAW MATERIAL INVENTORY
-    //
-    // Replace with actual inventory API later.
-    // ==========================================
-
-    const mrSampleInventory = [
-
-        // MALAMIG WAREHOUSE
-
-        {
-            materialId: 1,
-            branchId: 1,
-            onHand: 150,
-            reserved: 30
-        },
-
-        {
-            materialId: 2,
-            branchId: 1,
-            onHand: 250,
-            reserved: 50
-        },
-
-        {
-            materialId: 3,
-            branchId: 1,
-            onHand: 35,
-            reserved: 5
-        },
-
-        {
-            materialId: 4,
-            branchId: 1,
-            onHand: 0,
-            reserved: 0
-        },
-
-        {
-            materialId: 5,
-            branchId: 1,
-            onHand: 100,
-            reserved: 20
-        },
-
-        {
-            materialId: 6,
-            branchId: 1,
-            onHand: 1000,
-            reserved: 100
-        },
-
-
-        // ADDITIONAL SAMPLE WAREHOUSE
-
-        {
-            materialId: 1,
-            branchId: 2,
-            onHand: 50,
-            reserved: 0
-        },
-
-        {
-            materialId: 2,
-            branchId: 2,
-            onHand: 100,
-            reserved: 0
-        },
-
-        {
-            materialId: 3,
-            branchId: 2,
-            onHand: 100,
-            reserved: 0
-        },
-
-        {
-            materialId: 6,
-            branchId: 2,
-            onHand: 500,
-            reserved: 0
-        }
-
-    ];
 
 
     // ==========================================
@@ -857,15 +924,13 @@
     // ADD RAW MATERIAL
     // ==========================================
 
-    function addDispensingMaterial() {
+       function addDispensingMaterial() {
 
         const tbody = document.getElementById(
             "dispensingMaterialBody"
         );
 
-        if (tbody.rows.length >=
-            MAX_DISPENSING_MATERIALS) {
-
+        if (tbody.rows.length >= MAX_DISPENSING_MATERIALS) {
             return;
         }
 
@@ -877,14 +942,42 @@
 
             <td>
 
-                <select class="form-select mr-material-id"
-                        onchange="onMrMaterialChanged(this)">
+                <input type="hidden"
+                       class="mr-material-id" />
 
-                    <option value="">
-                        Select Raw Material
-                    </option>
+                <input type="hidden"
+                       class="mr-material-code" />
 
-                </select>
+                <input type="hidden"
+                       class="mr-material-name" />
+
+                <button type="button"
+                        class="btn btn-outline-secondary
+                               w-100 text-start"
+                        onclick="openMrMaterialModal(this)">
+
+                    <div class="d-flex align-items-center gap-2">
+
+                        <div class="flex-grow-1">
+
+                            <div class="mr-material-display-name
+                                        fw-semibold small">
+
+                                Select Raw Material
+
+                            </div>
+
+                            <div class="mr-material-display-code
+                                        text-muted small d-none">
+                            </div>
+
+                        </div>
+
+                        <i class="bi bi-search"></i>
+
+                    </div>
+
+                </button>
 
             </td>
 
@@ -911,9 +1004,7 @@
                 —
             </td>
 
-            <td class="text-end mr-stock-value mr-stock-reserved">
-                —
-            </td>
+          
 
             <td class="text-end mr-stock-value mr-stock-available">
                 —
@@ -926,9 +1017,7 @@
             <td class="text-center">
 
                 <span class="badge bg-secondary mr-stock-status">
-
                     Pending
-
                 </span>
 
             </td>
@@ -948,32 +1037,11 @@
 
         `;
 
-
-        // Populate material dropdown.
-
-        const select = row.querySelector(
-            ".mr-material-id"
-        );
-
-        mrSampleMaterials.forEach(material => {
-
-            const option = document.createElement(
-                "option"
-            );
-
-            option.value = material.id;
-
-            option.textContent =
-                material.code + " - " + material.name;
-
-            select.appendChild(option);
-
-        });
-
-
         tbody.appendChild(row);
 
         refreshDispensingMaterials();
+
+        return row;
     }
 
 
@@ -1022,436 +1090,514 @@
     }
 
 
-    // ==========================================
-    // MATERIAL SELECTION CHANGED
-    // ==========================================
-
-    function onMrMaterialChanged(select) {
-
-        const row = select.closest("tr");
-
-        const materialId = Number(select.value);
-
-        const material = mrSampleMaterials.find(
-            x => x.id === materialId
-        );
+ 
 
 
-        // Automatically populate UOM.
-
-        row.querySelector(
-            ".mr-material-uom"
-        ).value = material ? material.uom : "";
-
-
-        // Refresh availability.
-
-        refreshMrMaterialStock();
-    }
-
-
-    // ==========================================
-    // GET MATERIAL STOCK
-    // ==========================================
-
-    function getMrMaterialStock(materialId) {
-
-        const warehouse = document.getElementById(
-            "mrSourceWarehouse"
-        ).value;
-
-
-        const inventory = mrSampleInventory.filter(
-            x =>
-
-                x.materialId === materialId &&
-
-                (
-                    warehouse === "ALL" ||
-
-                    x.branchId === Number(warehouse)
-                )
-        );
-
-
-        const onHand = inventory.reduce(
-            (sum, x) => sum + x.onHand,
-            0
-        );
-
-
-        const reserved = inventory.reduce(
-            (sum, x) => sum + x.reserved,
-            0
-        );
-
-
-        // Calculate availability per warehouse.
-
-        const available = inventory.reduce(
-            (sum, x) =>
-                sum + Math.max(
-                    0,
-                    x.onHand - x.reserved
-                ),
-            0
-        );
-
-
-        return {
-
-            onHand: onHand,
-
-            reserved: reserved,
-
-            available: available
-
-        };
-    }
 
 
     // ==========================================
     // REFRESH RAW MATERIAL AVAILABILITY
     // ==========================================
 
-    function refreshMrMaterialStock(
+
+    // ==========================================
+    // REFRESH LIVE RAW MATERIAL STOCK
+    // ==========================================
+
+    async function refreshMrMaterialStock(
         manualRefresh = false
     ) {
 
-        const rows = Array.from(
+        const branchId = document.getElementById(
+            "mrSourceWarehouse"
+        ).value;
 
+        if (!branchId) {
+
+            renderMrFormulationStock();
+
+            return;
+        }
+
+        const branchChanged =
+            mrStockCacheBranch !== branchId;
+
+        const needsReload =
+            manualRefresh ||
+            branchChanged ||
+            (!mrStockLoaded && !mrStockLoading);
+
+        if (!needsReload) {
+
+            renderMrFormulationStock();
+
+            return;
+        }
+
+        // Prevent duplicate requests while loading.
+
+        if (
+            mrStockLoading &&
+            !branchChanged &&
+            !manualRefresh
+        ) {
+
+            renderMrFormulationStock();
+
+            return;
+        }
+
+        const requestVersion =
+            ++mrStockRequestVersion;
+
+        if (mrStockRequestController) {
+
+            mrStockRequestController.abort();
+
+        }
+
+        mrStockRequestController =
+            new AbortController();
+
+        mrStockCache = new Map();
+
+        mrStockCacheBranch = branchId;
+
+        mrStockLoaded = false;
+
+        mrStockLoading = true;
+
+        mrStockUpdatedAt = null;
+
+        renderMrFormulationStock();
+
+        try {
+
+            const params = new URLSearchParams({
+                branchId: branchId
+            });
+
+            const response = await fetch(
+                `/ManufacturingRecord/material-stock?${params}`,
+                {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: {
+                        "Accept": "application/json"
+                    },
+                    signal:
+                        mrStockRequestController.signal
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    `HTTP ${response.status}`
+                );
+
+            }
+
+            const result = await response.json();
+
+            if (!Array.isArray(result.items)) {
+
+                throw new Error(
+                    "Invalid inventory response."
+                );
+
+            }
+
+            if (
+                requestVersion !==
+                mrStockRequestVersion
+            ) {
+
+                return;
+
+            }
+
+            const stockMap = new Map();
+
+            result.items.forEach(item => {
+
+                if (
+                    typeof item.onHandQuantity !== "number" ||
+                    typeof item.availableQuantity !== "number" ||
+                    !Number.isFinite(item.onHandQuantity) ||
+                    !Number.isFinite(item.availableQuantity)
+                ) {
+
+                    return;
+
+                }
+
+                stockMap.set(
+                    Number(item.materialId),
+                    {
+                        onHand:
+                            item.onHandQuantity,
+
+                        available:
+                            item.availableQuantity,
+
+                        expired:
+                            item.expiredQuantity
+                    }
+                );
+
+            });
+
+            mrStockCache = stockMap;
+
+            mrStockLoaded = true;
+
+            mrStockUpdatedAt = new Date();
+
+        } catch (error) {
+
+            if (
+                error.name === "AbortError" ||
+                requestVersion !==
+                    mrStockRequestVersion
+            ) {
+
+                return;
+
+            }
+
+            console.error(
+                "MR inventory loading error:",
+                error
+            );
+
+            mrStockCache = new Map();
+
+            mrStockLoaded = false;
+
+        } finally {
+
+            if (
+                requestVersion ===
+                mrStockRequestVersion
+            ) {
+
+                mrStockLoading = false;
+
+                renderMrFormulationStock();
+
+            }
+
+        }
+
+    }
+
+
+    // ==========================================
+    // FORMAT STOCK QUANTITY
+    // ==========================================
+
+    function formatMrStockQuantity(quantity) {
+
+        return Number(quantity).toLocaleString(
+            "en-US",
+            {
+                minimumFractionDigits: 3,
+                maximumFractionDigits: 3
+            }
+        );
+
+    }
+
+
+    // ==========================================
+    // RENDER FORMULATION STOCK AND SHORTAGES
+    // ==========================================
+
+    function renderMrFormulationStock() {
+
+        const rows = Array.from(
             document.querySelectorAll(
                 "#dispensingMaterialBody tr"
             )
-
         );
 
+        const requiredMaterials = new Map();
 
-        let totalMaterials = 0;
+        const materialStatuses = new Map();
 
-        let availableMaterials = 0;
-
-        let insufficientMaterials = 0;
-
-        let noStockMaterials = 0;
-
+        const epsilon = 0.0000001;
 
         // ======================================
-        // COMBINE DUPLICATE MATERIAL REQUIREMENTS
+        // COMBINE DUPLICATE MATERIAL QUANTITIES
         // ======================================
-
-        const requiredByMaterial = new Map();
 
         rows.forEach(row => {
 
             const materialId = Number(
-
                 row.querySelector(
                     ".mr-material-id"
                 ).value
-
             );
 
             const qtyInput = row.querySelector(
                 ".mr-material-qty"
             );
 
-            const qty = Number(qtyInput.value);
+            const requiredQty =
+                Number(qtyInput.value);
 
-
-            if (!materialId ||
+            if (
+                !materialId ||
                 !qtyInput.validity.valid ||
-                qty <= 0) {
+                !Number.isFinite(requiredQty) ||
+                requiredQty <= 0
+            ) {
 
                 return;
+
             }
 
+            const currentRequired =
+                requiredMaterials.get(materialId)
+                || 0;
 
-            const existing =
-                requiredByMaterial.get(materialId) || 0;
-
-
-            requiredByMaterial.set(
-
+            requiredMaterials.set(
                 materialId,
-
-                existing + qty
-
+                currentRequired + requiredQty
             );
 
         });
 
 
-        // Count each material only once.
+        // ======================================
+        // DETERMINE MATERIAL STATUS
+        // ======================================
 
-        const countedMaterials = new Set();
+        requiredMaterials.forEach(
+            (requiredQty, materialId) => {
+
+                const stock =
+                    mrStockCache.get(materialId);
+
+                if (!mrStockLoaded || !stock) {
+
+                    materialStatuses.set(
+                        materialId,
+                        "UNKNOWN"
+                    );
+
+                    return;
+
+                }
+
+                if (stock.available <= 0) {
+
+                    materialStatuses.set(
+                        materialId,
+                        "NO_STOCK"
+                    );
+
+                } else if (
+                    requiredQty - stock.available
+                    > epsilon
+                ) {
+
+                    materialStatuses.set(
+                        materialId,
+                        "INSUFFICIENT"
+                    );
+
+                } else {
+
+                    materialStatuses.set(
+                        materialId,
+                        "AVAILABLE"
+                    );
+
+                }
+
+            }
+        );
 
 
         // ======================================
-        // PROCESS EACH FORMULATION ROW
+        // UPDATE EACH FORMULATION ROW
         // ======================================
 
         rows.forEach(row => {
 
             const materialId = Number(
-
                 row.querySelector(
                     ".mr-material-id"
                 ).value
-
             );
-
 
             const qtyInput = row.querySelector(
                 ".mr-material-qty"
             );
 
-            const required = Number(qtyInput.value);
+            const requiredQty =
+                Number(qtyInput.value);
 
+            const onHandElement =
+                row.querySelector(".mr-stock-onhand");
 
-            const onHandElement = row.querySelector(
-                ".mr-stock-onhand"
-            );
+            const availableElement =
+                row.querySelector(".mr-stock-available");
 
-            const reservedElement = row.querySelector(
-                ".mr-stock-reserved"
-            );
+            const shortageElement =
+                row.querySelector(".mr-stock-shortage");
 
-            const availableElement = row.querySelector(
-                ".mr-stock-available"
-            );
-
-            const shortageElement = row.querySelector(
-                ".mr-stock-shortage"
-            );
-
-            const statusElement = row.querySelector(
-                ".mr-stock-status"
-            );
-
-
-            // ==================================
-            // RESET PREVIOUS STATUS
-            // ==================================
+            const statusElement =
+                row.querySelector(".mr-stock-status");
 
             row.classList.remove(
-
                 "mr-stock-row-shortage",
-
                 "mr-stock-row-no-stock"
-
             );
 
+            onHandElement.textContent = "—";
+
+            availableElement.textContent = "—";
+
+            availableElement.classList.remove(
+                "text-success",
+                "text-danger"
+            );
+
+            shortageElement.textContent = "—";
 
             shortageElement.classList.remove(
-
                 "text-danger",
-
                 "fw-bold"
-
             );
 
+            shortageElement.removeAttribute("title");
 
             statusElement.className =
                 "badge mr-stock-status bg-secondary";
 
-            statusElement.textContent = "Pending";
-
-            shortageElement.removeAttribute("title");
-
-
-            // ==================================
-            // NO MATERIAL SELECTED
-            // ==================================
-
             if (!materialId) {
 
-                onHandElement.textContent = "—";
-
-                reservedElement.textContent = "—";
-
-                availableElement.textContent = "—";
-
-                shortageElement.textContent = "—";
+                statusElement.textContent = "Pending";
 
                 return;
+
             }
 
+            if (mrStockLoading) {
 
-            // ==================================
-            // GET STOCK INFORMATION
-            // ==================================
+                statusElement.textContent = "Checking";
 
-            const stock = getMrMaterialStock(
-                materialId
-            );
+                return;
 
+            }
+
+            const stock =
+                mrStockCache.get(materialId);
+
+            if (!mrStockLoaded || !stock) {
+
+                statusElement.textContent = "Unknown";
+
+                return;
+
+            }
+
+            // Display inventory even before quantity
+            // is entered.
 
             onHandElement.textContent =
-                stock.onHand.toFixed(3);
-
-
-            reservedElement.textContent =
-                stock.reserved.toFixed(3);
-
+                formatMrStockQuantity(stock.onHand);
 
             availableElement.textContent =
-                stock.available.toFixed(3);
+                formatMrStockQuantity(stock.available);
 
-
-            // ==================================
-            // INVALID OR EMPTY REQUIRED QUANTITY
-            // ==================================
-
-            if (!qtyInput.validity.valid ||
-                required <= 0) {
-
-                shortageElement.textContent = "—";
-
-                return;
-            }
-
-
-            // ==================================
-            // CALCULATE MATERIAL SHORTAGE
-            // ==================================
-
-            const combinedRequired =
-                requiredByMaterial.get(materialId) || 0;
-
-
-            const shortage = Math.max(
-
-                0,
-
-                combinedRequired - stock.available
-
+            availableElement.classList.add(
+                stock.available > 0
+                    ? "text-success"
+                    : "text-danger"
             );
 
+            if (
+                !qtyInput.validity.valid ||
+                !Number.isFinite(requiredQty) ||
+                requiredQty <= 0
+            ) {
+
+                statusElement.textContent =
+                    "Enter Qty";
+
+                return;
+
+            }
+
+            const combinedRequired =
+                requiredMaterials.get(materialId)
+                || 0;
+
+            const shortage = Math.max(
+                0,
+                combinedRequired - stock.available
+            );
 
             shortageElement.textContent =
-                shortage.toFixed(3);
+                formatMrStockQuantity(
+                    shortage > epsilon
+                        ? shortage
+                        : 0
+                );
 
+            shortageElement.title =
+                "Combined required quantity: " +
+                formatMrStockQuantity(
+                    combinedRequired
+                );
 
-            // Explain combined shortage when
-            // material appears more than once.
+            const status =
+                materialStatuses.get(materialId);
 
-            if (combinedRequired > required) {
-
-                shortageElement.title =
-                    "Combined shortage for this material";
-
-            }
-
-
-            // ==================================
-            // COUNT UNIQUE MATERIAL
-            // ==================================
-
-            const shouldCount =
-                !countedMaterials.has(materialId);
-
-
-            if (shouldCount) {
-
-                totalMaterials++;
-
-                countedMaterials.add(materialId);
-
-            }
-
-
-            // ==================================
-            // STATUS: NO STOCK
-            // ==================================
-
-            if (stock.available <= 0) {
-
-                if (shouldCount) {
-
-                    noStockMaterials++;
-
-                }
-
-
-                statusElement.className =
-                    "badge mr-stock-status bg-danger";
-
+            if (status === "NO_STOCK") {
 
                 statusElement.textContent =
                     "No Stock";
 
+                statusElement.className =
+                    "badge mr-stock-status bg-danger";
 
                 row.classList.add(
                     "mr-stock-row-no-stock"
                 );
 
-            }
-
-
-            // ==================================
-            // STATUS: INSUFFICIENT
-            // ==================================
-
-            else if (shortage > 0.0000001) {
-
-                if (shouldCount) {
-
-                    insufficientMaterials++;
-
-                }
-
-
-                statusElement.className =
-                    "badge mr-stock-status bg-warning text-dark";
-
+            } else if (status === "INSUFFICIENT") {
 
                 statusElement.textContent =
                     "Insufficient";
 
+                statusElement.className =
+                    "badge mr-stock-status bg-warning text-dark";
 
                 row.classList.add(
                     "mr-stock-row-shortage"
                 );
 
-            }
-
-
-            // ==================================
-            // STATUS: AVAILABLE
-            // ==================================
-
-            else {
-
-                if (shouldCount) {
-
-                    availableMaterials++;
-
-                }
-
-
-                statusElement.className =
-                    "badge mr-stock-status bg-success";
-
+            } else {
 
                 statusElement.textContent =
                     "Available";
 
+                statusElement.className =
+                    "badge mr-stock-status bg-success";
+
             }
 
-
-            // ==================================
-            // HIGHLIGHT SHORTAGE QUANTITY
-            // ==================================
-
-            if (shortage > 0.0000001) {
+            if (shortage > epsilon) {
 
                 shortageElement.classList.add(
-
                     "text-danger",
-
                     "fw-bold"
-
                 );
 
             }
@@ -1460,92 +1606,151 @@
 
 
         // ======================================
-        // UPDATE STOCK SUMMARY
+        // UPDATE SUMMARY COUNTS
         // ======================================
+
+        let availableCount = 0;
+
+        let insufficientCount = 0;
+
+        let noStockCount = 0;
+
+        let unknownCount = 0;
+
+        materialStatuses.forEach(status => {
+
+            if (status === "AVAILABLE") {
+
+                availableCount++;
+
+            } else if (status === "INSUFFICIENT") {
+
+                insufficientCount++;
+
+            } else if (status === "NO_STOCK") {
+
+                noStockCount++;
+
+            } else {
+
+                unknownCount++;
+
+            }
+
+        });
 
         document.getElementById(
             "mrTotalMaterials"
-        ).textContent = totalMaterials;
-
+        ).textContent =
+            requiredMaterials.size;
 
         document.getElementById(
             "mrAvailableMaterials"
-        ).textContent = availableMaterials;
-
+        ).textContent =
+            mrStockLoaded ? availableCount : "—";
 
         document.getElementById(
             "mrInsufficientMaterials"
-        ).textContent = insufficientMaterials;
-
+        ).textContent =
+            mrStockLoaded ? insufficientCount : "—";
 
         document.getElementById(
             "mrNoStockMaterials"
-        ).textContent = noStockMaterials;
+        ).textContent =
+            mrStockLoaded ? noStockCount : "—";
 
 
         // ======================================
-        // UPDATE SHORTAGE WARNING
+        // SHORTAGE WARNING
         // ======================================
-
-        const shortageCount =
-
-            insufficientMaterials +
-
-            noStockMaterials;
-
 
         const warning = document.getElementById(
             "mrMaterialShortageWarning"
         );
 
-
-        warning.classList.toggle(
-
-            "d-none",
-
-            shortageCount === 0
-
-        );
-
-
-        document.getElementById(
-            "mrMaterialShortageMessage"
-        ).textContent =
-
-            `${shortageCount} material(s) have insufficient usable stock.`;
-
-
-        // ======================================
-        // UPDATE LAST REFRESH INFORMATION
-        // ======================================
-
-        if (manualRefresh) {
-
+        const warningMessage =
             document.getElementById(
-                "mrStockLastUpdated"
-            ).textContent =
+                "mrMaterialShortageMessage"
+            );
 
-                "Sample stock recalculated: " +
+        const affectedCount =
+            insufficientCount + noStockCount;
 
-                new Date().toLocaleTimeString(
+        const messages = [];
 
-                    "en-PH",
+        if (affectedCount > 0) {
 
-                    {
-                        timeZone: "Asia/Manila"
-                    }
-
-                );
+            messages.push(
+                `${affectedCount} material(s) have insufficient or no available stock.`
+            );
 
         }
 
+        if (unknownCount > 0 && !mrStockLoading) {
+
+            messages.push(
+                `Stock availability could not be verified for ${unknownCount} material(s).`
+            );
+
+        }
+
+        warning.classList.toggle(
+            "d-none",
+            messages.length === 0
+        );
+
+        warningMessage.textContent =
+            messages.join(" ");
+
 
         // ======================================
-        // UPDATE FORMULATION TOTAL
+        // LAST INVENTORY UPDATE
         // ======================================
+
+        const stockMessage =
+            document.getElementById(
+                "mrStockLastUpdated"
+            );
+
+        const branchId = document.getElementById(
+            "mrSourceWarehouse"
+        ).value;
+
+        if (!branchId) {
+
+            stockMessage.textContent =
+                "Waiting for source warehouse.";
+
+        } else if (mrStockLoading) {
+
+            stockMessage.textContent =
+                "Checking live inventory...";
+
+        } else if (
+            mrStockLoaded &&
+            mrStockUpdatedAt
+        ) {
+
+            stockMessage.textContent =
+                "Last updated: " +
+                mrStockUpdatedAt.toLocaleString(
+                    "en-PH",
+                    {
+                        timeZone: "Asia/Manila"
+                    }
+                );
+
+        } else {
+
+            stockMessage.textContent =
+                "Unable to check inventory. Click Refresh Stock.";
+
+        }
 
         calculateDispensingTotal();
+
     }
+
 
 
     // ==========================================
@@ -1587,9 +1792,9 @@
             const qty = Number(qtyInput.value) || 0;
 
 
-            const uom = row.querySelector(
-                ".mr-material-uom"
-            ).value;
+              const uom = row.querySelector(
+        ".mr-material-uom"
+    ).value.trim().toUpperCase();
 
 
             if (!materialId ||
@@ -1599,8 +1804,7 @@
                 return;
             }
 
-
-            if (uom === "kg") {
+    if (uom === "KG") {
 
                 hasKg = true;
 
@@ -1659,6 +1863,800 @@
     }
 
 
+        // ==========================================
+    // LIVE MATERIAL MASTER SELECTION
+    // ==========================================
+
+    let mrMaterialModalInstance = null;
+    let mrMaterialTargetRow = null;
+
+    let mrMaterialCurrentPage = 1;
+    let mrMaterialTotalPages = 1;
+
+    let mrMaterialItems = [];
+
+    let mrMaterialSearchTimer = null;
+    let mrMaterialRequestController = null;
+    let mrMaterialRequestVersion = 0;
+
+
+    // ==========================================
+    // OPEN MATERIAL SELECTION MODAL
+    // ==========================================
+
+    function openMrMaterialModal(button = null) {
+
+        mrMaterialTargetRow = button
+            ? button.closest("tr")
+            : null;
+
+        const modalElement =
+            document.getElementById("mrMaterialModal");
+
+        // Keep the modal outside the Page 2 layout.
+        if (modalElement.parentElement !== document.body) {
+            document.body.appendChild(modalElement);
+        }
+
+        mrMaterialModalInstance =
+            bootstrap.Modal.getOrCreateInstance(modalElement);
+
+        document.getElementById(
+            "mrMaterialKeyword"
+        ).value = "";
+
+        mrMaterialCurrentPage = 1;
+        mrMaterialTotalPages = 1;
+
+        mrMaterialModalInstance.show();
+
+        loadMrMaterials(1);
+    }
+
+
+    // ==========================================
+    // SEARCH WHILE TYPING
+    // ==========================================
+
+    function scheduleMrMaterialSearch() {
+
+        clearTimeout(mrMaterialSearchTimer);
+
+        mrMaterialSearchTimer = setTimeout(() => {
+
+            loadMrMaterials(1);
+
+        }, 350);
+    }
+
+    // ==========================================
+    // LOAD LIVE SOURCE WAREHOUSES
+    // ==========================================
+
+    async function loadMrSourceWarehouses(
+        selectedBranchId = "BR1"
+    ) {
+
+        const select = document.getElementById(
+            "mrSourceWarehouse"
+        );
+
+        const stockMessage = document.getElementById(
+            "mrStockLastUpdated"
+        );
+
+        select.disabled = true;
+
+        select.innerHTML = `
+            <option value="">
+                Loading warehouses...
+            </option>
+        `;
+
+        try {
+
+            const response = await fetch(
+                "/ManufacturingRecord/branches",
+                {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Unable to load warehouses."
+                );
+
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data)) {
+
+                throw new Error(
+                    "Invalid warehouse response."
+                );
+
+            }
+
+            const branches = data
+                .filter(branch =>
+                    branch.is_deleted === false &&
+                    branch.branch_id &&
+                    branch.branch_name
+                )
+                .sort((a, b) =>
+                    a.branch_name.localeCompare(
+                        b.branch_name
+                    )
+                );
+
+            if (branches.length === 0) {
+
+                throw new Error(
+                    "No active warehouses found."
+                );
+
+            }
+
+            select.innerHTML = "";
+
+            // Add All Warehouses option.
+
+            select.add(
+                new Option(
+                    "All Warehouses",
+                    "ALL"
+                )
+            );
+
+            // Add actual warehouse records.
+
+            branches.forEach(branch => {
+
+                select.add(
+                    new Option(
+                        branch.branch_name,
+                        branch.branch_id
+                    )
+                );
+
+            });
+
+            // Restore selected warehouse.
+
+            const selectedExists = Array.from(
+                select.options
+            ).some(option =>
+                option.value === selectedBranchId
+            );
+
+            select.value = selectedExists
+                ? selectedBranchId
+                : "ALL";
+
+            select.disabled = false;
+
+            onMrSourceWarehouseChanged();
+
+        }
+        catch (error) {
+
+            console.error(
+                "MR warehouse loading error:",
+                error
+            );
+
+            select.innerHTML = `
+                <option value="">
+                    Unable to load warehouses
+                </option>
+            `;
+
+            stockMessage.textContent =
+                "Unable to retrieve source warehouses.";
+
+        }
+
+    }
+
+
+    // ==========================================
+    // SOURCE WAREHOUSE CHANGED
+    // ==========================================
+
+    function onMrSourceWarehouseChanged() {
+
+        const select = document.getElementById(
+            "mrSourceWarehouse"
+        );
+
+        if (!select.value) {
+
+            return;
+
+        }
+
+        console.log(
+            "MR Source Warehouse:",
+            select.value
+        );
+
+        refreshMrMaterialStock();
+
+    }
+
+
+    // ==========================================
+    // LOAD MATERIALS FROM DASHBOARD API
+    // ==========================================
+
+
+    async function loadMrMaterials(page = 1) {
+
+        clearTimeout(mrMaterialSearchTimer);
+
+        page = Math.max(1, page);
+
+        const keyword = document.getElementById(
+            "mrMaterialKeyword"
+        ).value.trim();
+
+        const branchId = document.getElementById(
+            "mrSourceWarehouse"
+        ).value;
+
+        const tbody = document.getElementById(
+            "mrMaterialTableBody"
+        );
+
+        const requestVersion = ++mrMaterialRequestVersion;
+
+        if (mrMaterialRequestController) {
+            mrMaterialRequestController.abort();
+        }
+
+        mrMaterialRequestController =
+            new AbortController();
+
+        const signal =
+            mrMaterialRequestController.signal;
+
+        mrMaterialItems = [];
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6"
+                    class="text-center text-muted py-4">
+
+                    <div class="spinner-border
+                                spinner-border-sm me-2">
+                    </div>
+
+                    Loading materials and stock...
+
+                </td>
+            </tr>
+        `;
+
+        const previousButton = document.getElementById(
+            "mrMaterialPrevious"
+        );
+
+        const nextButton = document.getElementById(
+            "mrMaterialNext"
+        );
+
+        const recordCount = document.getElementById(
+            "mrMaterialRecordCount"
+        );
+
+        previousButton.disabled = true;
+        nextButton.disabled = true;
+
+        recordCount.textContent = "Loading...";
+
+        try {
+
+
+    const materialParams = new URLSearchParams({
+        search: keyword,
+        page: page,
+        excludeCategoryId: 1
+    });
+
+
+            const stockParams = new URLSearchParams({
+                branchId: branchId
+            });
+
+            const fetchOptions = {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {
+                    "Accept": "application/json"
+                },
+                signal: signal
+            };
+
+            // Load the material master and inventory
+            // at the same time.
+
+            const [materialResponse, stockResponse] =
+                await Promise.all([
+
+                    fetch(
+                        `/ManufacturingRecord/materials?${materialParams}`,
+                        fetchOptions
+                    ),
+
+                    branchId
+                        ? fetch(
+                            `/ManufacturingRecord/material-stock?${stockParams}`,
+                            fetchOptions
+                        ).catch(error => {
+
+                            if (error.name === "AbortError") {
+                                throw error;
+                            }
+
+                            return null;
+                        })
+                        : Promise.resolve(null)
+
+                ]);
+
+            if (!materialResponse.ok) {
+
+                throw new Error(
+                    `HTTP ${materialResponse.status}`
+                );
+
+            }
+
+            const result =
+                await materialResponse.json();
+
+            if (!Array.isArray(result.data)) {
+
+                throw new Error(
+                    "Invalid material response."
+                );
+
+            }
+
+            // Build stock lookup using material ID.
+
+            const stockMap = new Map();
+
+            let stockLoaded = false;
+
+            if (stockResponse && stockResponse.ok) {
+
+                try {
+
+                    const stockResult =
+                        await stockResponse.json();
+
+                    if (Array.isArray(stockResult.items)) {
+
+                        stockResult.items.forEach(item => {
+
+                            stockMap.set(
+                                Number(item.materialId),
+                                item
+                            );
+
+                        });
+
+                        stockLoaded = true;
+                    }
+
+                } catch (error) {
+
+                    console.error(
+                        "Unable to read stock response:",
+                        error
+                    );
+
+                }
+            }
+
+            if (requestVersion !==
+                mrMaterialRequestVersion) {
+
+                return;
+
+            }
+
+            // Combine master data with live stock.
+
+            mrMaterialItems = result.data
+                .filter(material =>
+                    material.is_active === true
+                )
+                .map(material => {
+
+                    const stock = stockMap.get(
+                        Number(material.material_id)
+                    );
+
+                    const validStock =
+                        stockLoaded &&
+                        stock != null &&
+                        typeof stock.availableQuantity
+                            === "number" &&
+                        Number.isFinite(
+                            stock.availableQuantity
+                        );
+
+                    return {
+
+                        ...material,
+
+                        stock_loaded: validStock,
+
+                        on_hand_quantity: validStock
+                            ? Number(stock.onHandQuantity)
+                            : null,
+
+                        expired_quantity: validStock
+                            ? Number(stock.expiredQuantity)
+                            : null,
+
+                        available_quantity: validStock
+                            ? Number(stock.availableQuantity)
+                            : null
+
+                    };
+
+                });
+
+            mrMaterialCurrentPage =
+                Number(result.page || 1);
+
+            const total =
+                Number(result.total || 0);
+
+            const pageSize =
+                Number(result.pageSize || 20);
+
+            mrMaterialTotalPages = Math.max(
+                1,
+                Math.ceil(total / pageSize)
+            );
+
+            renderMrMaterialResults();
+
+            recordCount.textContent =
+                `${mrMaterialItems.length} selectable on this page | ${total} total matches`
+                + (stockLoaded
+                    ? ""
+                    : " | Stock unavailable");
+
+            document.getElementById(
+                "mrMaterialPageIndicator"
+            ).textContent =
+                `Page ${mrMaterialCurrentPage} of ${mrMaterialTotalPages}`;
+
+            previousButton.disabled =
+                mrMaterialCurrentPage <= 1;
+
+            nextButton.disabled =
+                mrMaterialCurrentPage >=
+                mrMaterialTotalPages;
+
+        } catch (error) {
+
+            if (
+                error.name === "AbortError" ||
+                requestVersion !== mrMaterialRequestVersion
+            ) {
+
+                return;
+
+            }
+
+            console.error(
+                "MR Material loading error:",
+                error
+            );
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6"
+                        class="text-center text-danger py-4">
+
+                        Unable to load materials.
+
+                        <button type="button"
+                                class="btn btn-sm
+                                       btn-outline-primary ms-2"
+                                onclick="loadMrMaterials(1)">
+                            Retry
+                        </button>
+
+                    </td>
+                </tr>
+            `;
+
+            recordCount.textContent =
+                "Unable to load materials.";
+        }
+    }
+
+
+
+    // ==========================================
+    // ESCAPE MATERIAL DISPLAY VALUES
+    // ==========================================
+
+    function escapeMrMaterialHtml(value) {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+
+    // ==========================================
+    // RENDER MATERIAL SEARCH RESULTS
+    // ==========================================
+
+
+    function renderMrMaterialResults() {
+
+        const tbody = document.getElementById(
+            "mrMaterialTableBody"
+        );
+
+        if (mrMaterialItems.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6"
+                        class="text-center text-muted py-4">
+
+                        No materials found.
+
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        tbody.innerHTML = mrMaterialItems.map(
+            (material, index) => {
+
+                const available =
+                    material.available_quantity;
+
+                let stockText = "—";
+                let stockClass = "text-muted";
+
+                let statusText = "Unknown";
+                let statusClass = "bg-secondary";
+
+                if (material.stock_loaded) {
+
+                    stockText = available.toLocaleString(
+                        "en-US",
+                        {
+                            minimumFractionDigits: 3,
+                            maximumFractionDigits: 3
+                        }
+                    );
+
+                    if (available > 0) {
+
+                        stockClass = "text-success";
+                        statusText = "In Stock";
+                        statusClass = "bg-success";
+
+                    } else {
+
+                        stockClass = "text-danger";
+                        statusText = "No Stock";
+                        statusClass = "bg-danger";
+
+                    }
+
+                }
+
+                return `
+
+                    <tr class="mr-material-selectable"
+                        tabindex="0"
+                        onclick="confirmMrMaterial(${index})"
+                        onkeydown="if(event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            confirmMrMaterial(${index});
+                        }"
+                        title="Click to select material">
+
+                        <td>
+                            ${escapeMrMaterialHtml(
+                                material.material_code
+                            )}
+                        </td>
+
+                        <td>
+
+                            <div class="fw-semibold">
+
+                                ${escapeMrMaterialHtml(
+                                    material.material_name
+                                )}
+
+                            </div>
+
+                            <small class="text-muted">
+
+                                ID: ${escapeMrMaterialHtml(
+                                    material.material_id
+                                )}
+
+                            </small>
+
+                        </td>
+
+                        <td>
+
+                            ${escapeMrMaterialHtml(
+                                material.category_name
+                            )}
+
+                            <div class="small text-muted">
+
+                                ${escapeMrMaterialHtml(
+                                    material.subcategory_name
+                                )}
+
+                            </div>
+
+                        </td>
+
+                        <td class="text-center">
+
+                            ${escapeMrMaterialHtml(
+                                material.uom
+                            )}
+
+                        </td>
+
+                        <td class="text-end fw-semibold
+                                   ${stockClass}">
+
+                            ${stockText}
+
+                        </td>
+
+                        <td class="text-center">
+
+                            <span class="badge ${statusClass}">
+
+                                ${statusText}
+
+                            </span>
+
+                        </td>
+
+                    </tr>
+
+                `;
+
+            }
+        ).join("");
+    }
+
+
+
+    // ==========================================
+    // CONFIRM SELECTED MATERIAL - TEMPORARY TEST
+    // ==========================================
+
+     function confirmMrMaterial(index) {
+
+        const material = mrMaterialItems[index];
+
+        if (!material) {
+            return;
+        }
+
+        const row = mrMaterialTargetRow;
+
+        if (!row || !row.isConnected) {
+
+            alert("Please select a formulation row first.");
+
+            mrMaterialModalInstance.hide();
+
+            return;
+        }
+
+        const idInput = row.querySelector(
+            ".mr-material-id"
+        );
+
+        const previousMaterialId = idInput.value;
+
+        idInput.value = material.material_id;
+
+        row.querySelector(
+            ".mr-material-code"
+        ).value = material.material_code ?? "";
+
+        row.querySelector(
+            ".mr-material-name"
+        ).value = material.material_name ?? "";
+
+        row.querySelector(
+            ".mr-material-uom"
+        ).value = material.uom ?? "";
+
+        row.querySelector(
+            ".mr-material-display-name"
+        ).textContent = material.material_name ?? "";
+
+        const codeElement = row.querySelector(
+            ".mr-material-display-code"
+        );
+
+        codeElement.textContent =
+            material.material_code ?? "";
+
+        codeElement.classList.toggle(
+            "d-none",
+            !material.material_code
+        );
+
+        const qtyInput = row.querySelector(
+            ".mr-material-qty"
+        );
+
+        // Reset quantity when replacing a different material.
+
+        if (
+            previousMaterialId &&
+            previousMaterialId !== String(material.material_id)
+        ) {
+            qtyInput.value = "";
+        }
+
+        console.log("Selected MR Material:", material);
+
+        mrMaterialTargetRow = null;
+
+           mrMaterialModalInstance.hide();
+
+    refreshMrMaterialStock(true);
+
+        const modalElement = document.getElementById(
+            "mrMaterialModal"
+        );
+
+        modalElement.addEventListener(
+            "hidden.bs.modal",
+            () => {
+                if (qtyInput.isConnected) {
+                    qtyInput.focus();
+                }
+            },
+            { once: true }
+        );
+    }
+
     // ==========================================
     // INITIALIZE PAGE 2
     // ==========================================
@@ -1707,11 +2705,11 @@
 
             }
 
+    refreshDispensingInstructions();
 
-            refreshDispensingInstructions();
+    refreshDispensingMaterials();
 
-            refreshDispensingMaterials();
-
+    loadMrSourceWarehouses();
         }
 
     );

@@ -3208,6 +3208,76 @@ GetInventoryPrintSummaryAsync(
             return result;
         }
 
+        // =====================================================
+        // MATERIAL MASTER
+        // =====================================================
+
+
+        public async Task<string> GetMaterialsAsync(
+            int page = 1,
+            int pageSize = 50,
+            string? search = null,
+            int? categoryId = null,
+            int? subCategoryId = null,
+            bool? status = null,
+            int? excludeCategoryId = null)
+        {
+            var queryParams = new List<string>
+    {
+        $"page={page}",
+        $"pageSize={pageSize}"
+    };
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                queryParams.Add(
+                    $"search={Uri.EscapeDataString(search.Trim())}");
+            }
+
+            if (categoryId.HasValue)
+            {
+                queryParams.Add(
+                    $"categoryId={categoryId.Value}");
+            }
+
+            if (subCategoryId.HasValue)
+            {
+                queryParams.Add(
+                    $"subCategoryId={subCategoryId.Value}");
+            }
+
+            if (status.HasValue)
+            {
+                queryParams.Add(
+                    $"status={status.Value.ToString().ToLowerInvariant()}");
+            }
+
+            // NEW: Exclude selected material category
+            if (excludeCategoryId.HasValue)
+            {
+                queryParams.Add(
+                    $"excludeCategoryId={excludeCategoryId.Value}");
+            }
+
+            var url =
+                $"api/manufacturing/materials?{string.Join("&", queryParams)}";
+
+            var response = await _httpClient.GetAsync(url);
+
+            var content = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    content,
+                    null,
+                    response.StatusCode);
+            }
+
+            return content;
+        }
+
+
 
 
 

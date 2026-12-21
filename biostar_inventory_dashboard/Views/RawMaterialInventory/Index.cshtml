@@ -16,10 +16,10 @@
         transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .summary-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10) !important;
-    }
+        .summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .10) !important;
+        }
 
     .summary-label {
         color: #6c757d;
@@ -54,22 +54,22 @@
         white-space: nowrap;
     }
 
-    .inventory-table thead th {
-        background: #f8f9fa;
-        color: #495057;
-        font-size: 0.78rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        border-bottom: 1px solid #dee2e6;
-        padding: 12px 10px;
-        vertical-align: middle;
-    }
+        .inventory-table thead th {
+            background: #f8f9fa;
+            color: #495057;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-bottom: 1px solid #dee2e6;
+            padding: 12px 10px;
+            vertical-align: middle;
+        }
 
-    .inventory-table tbody td {
-        padding: 11px 10px;
-        vertical-align: middle;
-        font-size: 0.88rem;
-    }
+        .inventory-table tbody td {
+            padding: 11px 10px;
+            vertical-align: middle;
+            font-size: 0.88rem;
+        }
 
     .material-name {
         font-weight: 600;
@@ -507,18 +507,31 @@
                     <!-- Material -->
                     <div class="col-md-5">
 
-                        <label for="stockInMaterial"
+                        <label for="stockInMaterialSearch"
                                class="form-label fw-semibold">
                             Material
                             <span class="text-danger">*</span>
                         </label>
 
                         <select id="stockInMaterial"
-                                class="form-select">
+                                class="d-none" tabindex="-1" aria-hidden="true">
                             <option value="">
                                 Select Material
                             </option>
                         </select>
+
+                        <div class="position-relative" id="stockInMaterialPicker">
+                            <div class="input-group">
+                                <input id="stockInMaterialSearch" type="text" class="form-control"
+                                       placeholder="Search name or code..." autocomplete="off"
+                                       aria-controls="stockInMaterialResults" aria-expanded="false">
+                                <button type="button" id="stockInMaterialClear" class="btn btn-outline-secondary" aria-label="Clear material">&times;</button>
+                                <button type="button" id="stockInMaterialToggle" class="btn btn-outline-secondary" aria-label="Show materials"><i class="bi bi-chevron-down"></i></button>
+                            </div>
+                            <div id="stockInMaterialResults" class="list-group position-absolute start-0 top-100 shadow d-none"
+                                 style="z-index: 1060; width: max(100%, 280px); max-width: 85vw; max-height: 250px; overflow-y: auto; background: var(--bs-body-bg, white);">
+                            </div>
+                        </div>
 
                         <div id="stockInMaterialInfo"
                              class="small text-muted mt-1">
@@ -1337,6 +1350,7 @@
         let filterOptionsInitialized = false;
 
         let stockInMaterials = [];
+        let stockInSupplierVersion = 0;
         let manualStockInModal = null;
         let stockAdjustmentModal = null;
 
@@ -1357,6 +1371,7 @@
                 );
 
             bindEvents();
+            bindStockInMaterialPicker();
 
             await loadInventory(true);
         });
@@ -2630,7 +2645,7 @@
 
                 await populateStockInBranches();
 
-               
+
 
                 manualStockInModal.show();
             }
@@ -2649,6 +2664,7 @@
 
 
                        async function loadStockInSuppliers(materialId) {
+            const version = ++stockInSupplierVersion;
 
             const select =
                 document.getElementById(
@@ -2682,6 +2698,7 @@
 
                 const suppliers =
                     await response.json();
+                if (version !== stockInSupplierVersion) return;
 
                 select.innerHTML = `
                     <option value="">
@@ -2721,6 +2738,7 @@
                 });
             }
             catch (error) {
+                if (version !== stockInSupplierVersion) return;
 
                 console.error(error);
 
@@ -2911,7 +2929,70 @@
         }
 
 
+        function closeStockInMaterialPicker() {
+            document.getElementById("stockInMaterialResults").classList.add("d-none");
+            document.getElementById("stockInMaterialSearch").setAttribute("aria-expanded", "false");
+        }
+
+        function renderStockInMaterialPicker() {
+            const input = document.getElementById("stockInMaterialSearch");
+            const results = document.getElementById("stockInMaterialResults");
+            const select = document.getElementById("stockInMaterial");
+            const tokens = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            results.replaceChildren();
+            const matches = Array.from(select.options).filter(option => option.value && tokens.every(token => option.textContent.toLowerCase().includes(token)));
+            for (const option of matches) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "list-group-item list-group-item-action text-start small";
+                button.textContent = option.textContent.trim();
+                button.addEventListener("click", () => {
+                    select.value = option.value;
+                    input.value = option.textContent.trim();
+                    closeStockInMaterialPicker();
+                    select.dispatchEvent(new Event("change"));
+                });
+                results.appendChild(button);
+            }
+            if (!matches.length) {
+                const empty = document.createElement("div");
+                empty.className = "p-2 small text-muted";
+                empty.textContent = "No matching materials.";
+                results.appendChild(empty);
+            }
+            results.classList.remove("d-none");
+            input.setAttribute("aria-expanded", "true");
+        }
+
+        function bindStockInMaterialPicker() {
+            const input = document.getElementById("stockInMaterialSearch");
+            const select = document.getElementById("stockInMaterial");
+            const results = document.getElementById("stockInMaterialResults");
+            function clearSelection() {
+                if (select.value) {
+                    select.value = "";
+                    select.dispatchEvent(new Event("change"));
+                }
+            }
+            input.addEventListener("input", () => { clearSelection(); renderStockInMaterialPicker(); });
+            input.addEventListener("focus", () => { if (!select.value) renderStockInMaterialPicker(); });
+            input.addEventListener("keydown", event => {
+                if (event.key === "Escape") { event.stopPropagation(); closeStockInMaterialPicker(); }
+                if (event.key === "ArrowDown") { event.preventDefault(); renderStockInMaterialPicker(); results.querySelector("button")?.focus(); }
+                if (event.key === "Enter") { event.preventDefault(); results.querySelector("button")?.click(); }
+            });
+            document.getElementById("stockInMaterialClear").addEventListener("click", () => { input.value = ""; clearSelection(); input.focus(); renderStockInMaterialPicker(); });
+            document.getElementById("stockInMaterialToggle").addEventListener("click", () => {
+                if (!results.classList.contains("d-none")) { closeStockInMaterialPicker(); return; }
+                input.value = ""; clearSelection(); input.focus(); renderStockInMaterialPicker();
+            });
+            document.addEventListener("click", event => { if (!document.getElementById("stockInMaterialPicker").contains(event.target)) closeStockInMaterialPicker(); });
+            document.getElementById("manualStockInModal").addEventListener("hidden.bs.modal", closeStockInMaterialPicker);
+        }
+
                      function filterStockInMaterials() {
+            document.getElementById("stockInMaterialSearch").value = "";
+            closeStockInMaterialPicker();
 
             document.getElementById(
                 "stockInMaterial"
@@ -3008,6 +3089,7 @@
         }
 
                 async function handleStockInMaterialChange(){
+            for (const id of ["stockInLotNo", "stockInManufacturingDate", "stockInExpirationDate"]) document.getElementById(id).value = "";
 
             const materialId =
                 Number(
@@ -3071,7 +3153,7 @@
             return;
         }
 
-            await loadStockInSuppliers(materialId);
+            loadStockInSuppliers(materialId);
 
 
             uom.textContent =
@@ -3134,6 +3216,7 @@
         }
 
                 function resetStockInSupplier() {
+            ++stockInSupplierVersion;
 
             document.getElementById(
                 "stockInSupplier"
@@ -3349,6 +3432,9 @@
         }
 
                 function resetManualStockInForm() {
+            resetStockInSupplier();
+            document.getElementById("stockInMaterialSearch").value = "";
+            closeStockInMaterialPicker();
 
 
                             document.getElementById(

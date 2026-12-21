@@ -106,6 +106,105 @@
         gap: 10px;
     }
 
+
+    /* ==========================================
+           MR SEARCHABLE CUSTOMER DROPDOWN
+           ========================================== */
+
+    .mr-customer-wrapper {
+        position: relative;
+        width: 100%;
+    }
+
+    .mr-customer-dropdown {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 1050;
+        background: #ffffff;
+        border: 1px solid #dbe2ea;
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        overflow: hidden;
+    }
+
+    .mr-customer-results {
+        max-height: 320px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .mr-customer-item {
+        display: block;
+        width: 100%;
+        padding: 10px 12px;
+        background: #ffffff;
+        border: none;
+        border-bottom: 1px solid #eef1f5;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+        .mr-customer-item:last-child {
+            border-bottom: none;
+        }
+
+        .mr-customer-item:hover,
+        .mr-customer-item.active {
+            background-color: #eaf2ff;
+        }
+
+    .mr-customer-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #212529;
+        overflow-wrap: anywhere;
+        margin-bottom: 3px;
+    }
+
+    .mr-customer-agent {
+        font-size: 12px;
+        color: #495057;
+        overflow-wrap: anywhere;
+        margin-bottom: 2px;
+    }
+
+    .mr-customer-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        color: #6c757d;
+    }
+
+    .mr-customer-footer {
+        padding: 8px 12px;
+        background: #f8f9fa;
+        border-top: 1px solid #e9ecef;
+        font-size: 11px;
+        color: #6c757d;
+    }
+
+    .mr-customer-empty {
+        padding: 20px 12px;
+        text-align: center;
+        color: #6c757d;
+        font-size: 13px;
+    }
+
+    #mrSelectedCustomerDetails {
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    #mrSelectedCustomerAgent {
+        font-weight: 600;
+        color: #495057;
+    }
+
 </style>
 
 <div class="container-fluid mr-editor-container">
@@ -272,28 +371,97 @@
 
 
 
-            <!-- CUSTOMER -->
+
+
+            <!-- CUSTOMER SEARCHABLE DROPDOWN -->
 
             <div class="col-lg-4">
 
-                <label class="form-label">
+                <label class="form-label" for="mrCustomerSearch">
                     Customer
                 </label>
 
-                <select id="customerId"
-                        class="form-select">
+                <!-- Actual selected customer ID -->
+                <input type="hidden" id="customerId" />
 
-                    <option value="">
-                        Select Customer
-                    </option>
+                <div class="mr-customer-wrapper"
+                     id="mrCustomerWrapper">
 
-                    <option value="1">Customer A</option>
-                    <option value="2">Customer B</option>
-                    <option value="3">Customer C</option>
+                    <div class="input-group">
 
-                </select>
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+
+                        <input type="text"
+                               id="mrCustomerSearch"
+                               class="form-control"
+                               placeholder="Search Customer..."
+                               autocomplete="off"
+                               role="combobox"
+                               aria-autocomplete="list"
+                               aria-expanded="false"
+                               aria-controls="mrCustomerResults"
+                               disabled />
+
+                        <button type="button"
+                                id="mrCustomerClear"
+                                class="btn btn-outline-secondary"
+                                title="Clear Customer"
+                                aria-label="Clear Customer"
+                                disabled>
+
+                            <i class="bi bi-x-lg"></i>
+
+                        </button>
+
+                        <button type="button"
+                                id="mrCustomerToggle"
+                                class="btn btn-outline-secondary"
+                                title="Show Customers"
+                                aria-label="Show Customers"
+                                disabled>
+
+                            <i class="bi bi-chevron-down"></i>
+
+                        </button>
+
+                    </div>
+
+                    <!-- Customer search results -->
+
+                    <div id="mrCustomerDropdown"
+                         class="mr-customer-dropdown d-none">
+
+                        <div id="mrCustomerResults"
+                             class="mr-customer-results"
+                             role="listbox">
+                        </div>
+
+                        <div id="mrCustomerResultCount"
+                             class="mr-customer-footer">
+
+                            Loading customers...
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- Selected customer details -->
+
+                <div id="mrSelectedCustomerDetails"
+                     class="small text-muted mt-1 d-none">
+
+                    <span id="mrSelectedCustomerAgent"></span>
+
+                    <span id="mrSelectedCustomerRegion"></span>
+
+                </div>
 
             </div>
+
 
 
             <!-- GENERIC NAME -->
@@ -479,7 +647,7 @@
                 </div>
 
                 <!-- LIQUID SOLUTION -->
-             
+
 
                 <div class="mr-format-content d-none"
                      data-format="LS">
@@ -543,9 +711,9 @@
 
                 </div>
             </div>
-        
-        
-        
+
+
+
         </div>
 
 
@@ -1323,6 +1491,4983 @@
     }
 
 
+
+    // ==========================================
+    // MR SEARCHABLE CUSTOMER DROPDOWN
+    // ==========================================
+
+    let mrCustomers = [];
+
+    let mrFilteredCustomers = [];
+
+    let mrCustomerActiveIndex = -1;
+
+    let mrSelectedCustomer = null;
+
+    let mrCustomerEventsInitialized = false;
+
+
+    // ==========================================
+    // LOAD CUSTOMERS FROM API
+    // ==========================================
+
+    async function loadMrCustomers(selectedCustomerId = "") {
+
+        const searchInput =
+            document.getElementById("mrCustomerSearch");
+
+        const clearButton =
+            document.getElementById("mrCustomerClear");
+
+        const toggleButton =
+            document.getElementById("mrCustomerToggle");
+
+        searchInput.disabled = true;
+
+        clearButton.disabled = true;
+
+        toggleButton.disabled = true;
+
+        searchInput.placeholder = "Loading customers...";
+
+        try {
+
+            const response = await fetch(
+                "/ManufacturingRecord/customers",
+                {
+                    method: "GET",
+                    headers: {
+                        "Accept": "application/json"
+                    },
+                    credentials: "same-origin",
+                    cache: "no-store"
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Unable to load customers."
+                );
+            }
+
+            const result = await response.json();
+
+            if (!Array.isArray(result)) {
+
+                throw new Error(
+                    "Invalid customer response."
+                );
+            }
+
+            mrCustomers = result;
+
+            initializeMrCustomerEvents();
+
+            clearMrCustomer();
+
+            searchInput.disabled = false;
+
+            clearButton.disabled = false;
+
+            toggleButton.disabled = false;
+
+            searchInput.placeholder =
+                "Search Customer...";
+
+            // Restore selected customer when editing MR
+
+            if (selectedCustomerId) {
+
+                const customer = mrCustomers.find(
+                    item =>
+                        item.partner_id === selectedCustomerId
+                );
+
+                if (customer) {
+
+                    selectMrCustomer(customer);
+
+                } else {
+
+                    console.warn(
+                        "Saved customer is unavailable:",
+                        selectedCustomerId
+                    );
+
+                    searchInput.placeholder =
+                        "Previous customer unavailable";
+                }
+            }
+
+            console.log(
+                "MR CUSTOMERS LOADED:",
+                mrCustomers.length
+            );
+
+        } catch (error) {
+
+            console.error(
+                "MR CUSTOMER LOAD ERROR:",
+                error
+            );
+
+            searchInput.placeholder =
+                "Unable to load customers";
+
+            searchInput.disabled = true;
+
+            clearButton.disabled = true;
+
+            toggleButton.disabled = true;
+        }
+    }
+
+
+    // ==========================================
+    // INITIALIZE CUSTOMER EVENTS
+    // ==========================================
+
+    function initializeMrCustomerEvents() {
+
+        if (mrCustomerEventsInitialized) {
+
+            return;
+        }
+
+        const searchInput =
+            document.getElementById("mrCustomerSearch");
+
+        const clearButton =
+            document.getElementById("mrCustomerClear");
+
+        const toggleButton =
+            document.getElementById("mrCustomerToggle");
+
+        const wrapper =
+            document.getElementById("mrCustomerWrapper");
+
+        // Search while typing
+
+        searchInput.addEventListener("input", function () {
+
+            resetMrCustomerSelection();
+
+            filterMrCustomers(this.value);
+
+            openMrCustomerDropdown();
+        });
+
+        // Open dropdown when clicking input
+
+        searchInput.addEventListener("click", function () {
+
+            filterMrCustomers(
+                mrSelectedCustomer ? "" : this.value
+            );
+
+            openMrCustomerDropdown();
+        });
+
+        // Toggle dropdown button
+
+        toggleButton.addEventListener("click", function () {
+
+            if (isMrCustomerDropdownOpen()) {
+
+                closeMrCustomerDropdown();
+
+            } else {
+
+                filterMrCustomers(
+                    mrSelectedCustomer
+                        ? ""
+                        : searchInput.value
+                );
+
+                openMrCustomerDropdown();
+
+                searchInput.focus();
+            }
+        });
+
+        // Clear customer button
+
+        clearButton.addEventListener("click", function () {
+
+            clearMrCustomer();
+
+            filterMrCustomers("");
+
+            openMrCustomerDropdown();
+
+            searchInput.focus();
+        });
+
+        // Close dropdown when clicking outside
+
+        document.addEventListener("click", function (event) {
+
+            if (!wrapper.contains(event.target)) {
+
+                closeMrCustomerDropdown();
+            }
+        });
+
+        // Keyboard navigation
+
+        searchInput.addEventListener(
+            "keydown",
+            handleMrCustomerKeyboard
+        );
+
+        wrapper.addEventListener("focusout", function (event) {
+
+            if (!wrapper.contains(event.relatedTarget)) {
+
+                closeMrCustomerDropdown();
+            }
+        });
+
+        mrCustomerEventsInitialized = true;
+    }
+
+
+    // ==========================================
+    // FILTER CUSTOMERS
+    // ==========================================
+
+    function filterMrCustomers(keyword = "") {
+
+        const search = keyword
+            .trim()
+            .toLowerCase();
+
+        const words = search
+            .split(/\s+/)
+            .filter(Boolean);
+
+        mrFilteredCustomers = mrCustomers.filter(
+            customer => {
+
+                const searchableText = [
+
+                    customer.partner_id,
+
+                    customer.partner_name,
+
+                    customer.region,
+
+                    customer.agent_id,
+
+                    customer.agent_name
+
+                ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+
+                return words.every(
+                    word => searchableText.includes(word)
+                );
+            }
+        );
+
+        mrCustomerActiveIndex = -1;
+
+        renderMrCustomerResults();
+    }
+
+
+    // ==========================================
+    // RENDER CUSTOMER RESULTS
+    // ==========================================
+
+    function renderMrCustomerResults() {
+
+        const results = document.getElementById(
+            "mrCustomerResults"
+        );
+
+        const footer = document.getElementById(
+            "mrCustomerResultCount"
+        );
+
+        results.replaceChildren();
+
+        document.getElementById(
+            "mrCustomerSearch"
+        ).removeAttribute("aria-activedescendant");
+
+        if (mrFilteredCustomers.length === 0) {
+
+            const empty = document.createElement("div");
+
+            empty.className = "mr-customer-empty";
+
+            empty.textContent = "No matching customers.";
+
+            results.appendChild(empty);
+
+            footer.textContent = "0 matching customers";
+
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        mrFilteredCustomers.forEach((customer, index) => {
+
+            const item = document.createElement("div");
+
+            item.className = "mr-customer-item";
+
+            item.id = `mrCustomerOption-${index}`;
+
+            item.setAttribute("role", "option");
+
+            item.setAttribute(
+                "aria-selected",
+                String(
+                    mrSelectedCustomer?.partner_id ===
+                    customer.partner_id
+                )
+            );
+
+            // Customer name
+
+            const name = document.createElement("div");
+
+            name.className = "mr-customer-name";
+
+            name.textContent =
+                customer.partner_name || "Unnamed Customer";
+
+            // Agent name
+
+            const agent = document.createElement("div");
+
+            agent.className = "mr-customer-agent";
+
+            agent.textContent =
+                "Agent: " +
+                (customer.agent_name || "Unassigned");
+
+            // Customer ID and Region
+
+            const meta = document.createElement("div");
+
+            meta.className = "mr-customer-meta";
+
+            const customerId = document.createElement("span");
+
+            customerId.textContent =
+                customer.partner_id || "";
+
+            const region = document.createElement("span");
+
+            region.textContent =
+                customer.region || "No Region";
+
+            meta.appendChild(customerId);
+
+            meta.appendChild(region);
+
+            item.appendChild(name);
+
+            item.appendChild(agent);
+
+            item.appendChild(meta);
+
+            // Keep input focused until selection
+
+            item.addEventListener("mousedown", function (event) {
+
+                event.preventDefault();
+            });
+
+            // Select customer
+
+            item.addEventListener("click", function () {
+
+                selectMrCustomer(customer);
+            });
+
+            fragment.appendChild(item);
+        });
+
+        results.appendChild(fragment);
+
+        footer.textContent =
+            `${mrFilteredCustomers.length} matching customers`;
+    }
+
+
+    // ==========================================
+    // SELECT CUSTOMER
+    // ==========================================
+
+    function selectMrCustomer(customer) {
+
+        if (!customer || !customer.partner_id) {
+
+            return;
+        }
+
+        mrSelectedCustomer = customer;
+
+        // Actual customer ID for saving MR
+
+        document.getElementById(
+            "customerId"
+        ).value = customer.partner_id;
+
+        // Visible customer name
+
+        document.getElementById(
+            "mrCustomerSearch"
+        ).value = customer.partner_name || "";
+
+        // Display selected customer details
+
+        document.getElementById(
+            "mrSelectedCustomerAgent"
+        ).textContent =
+            "Agent: " +
+            (customer.agent_name || "Unassigned");
+
+        document.getElementById(
+            "mrSelectedCustomerRegion"
+        ).textContent =
+            " | " +
+            (customer.region || "No Region") +
+            " | " +
+            customer.partner_id;
+
+        document.getElementById(
+            "mrSelectedCustomerDetails"
+        ).classList.remove("d-none");
+
+        closeMrCustomerDropdown();
+
+        console.log(
+            "MR CUSTOMER SELECTED:",
+            customer.partner_id,
+            customer.partner_name,
+            customer.agent_name
+        );
+    }
+
+
+    // ==========================================
+    // RESET CUSTOMER SELECTION
+    // ==========================================
+
+    function resetMrCustomerSelection() {
+
+        mrSelectedCustomer = null;
+
+        document.getElementById(
+            "customerId"
+        ).value = "";
+
+        document.getElementById(
+            "mrSelectedCustomerAgent"
+        ).textContent = "";
+
+        document.getElementById(
+            "mrSelectedCustomerRegion"
+        ).textContent = "";
+
+        document.getElementById(
+            "mrSelectedCustomerDetails"
+        ).classList.add("d-none");
+    }
+
+
+    // ==========================================
+    // CLEAR CUSTOMER
+    // ==========================================
+
+    function clearMrCustomer() {
+
+        resetMrCustomerSelection();
+
+        document.getElementById(
+            "mrCustomerSearch"
+        ).value = "";
+
+        mrCustomerActiveIndex = -1;
+
+        closeMrCustomerDropdown();
+    }
+
+
+    // ==========================================
+    // OPEN DROPDOWN
+    // ==========================================
+
+    function openMrCustomerDropdown() {
+
+        document.getElementById(
+            "mrCustomerDropdown"
+        ).classList.remove("d-none");
+
+        document.getElementById(
+            "mrCustomerSearch"
+        ).setAttribute("aria-expanded", "true");
+    }
+
+
+    // ==========================================
+    // CLOSE DROPDOWN
+    // ==========================================
+
+    function closeMrCustomerDropdown() {
+
+        document.getElementById(
+            "mrCustomerDropdown"
+        ).classList.add("d-none");
+
+        const searchInput =
+            document.getElementById("mrCustomerSearch");
+
+        searchInput.setAttribute(
+            "aria-expanded",
+            "false"
+        );
+
+        searchInput.removeAttribute(
+            "aria-activedescendant"
+        );
+
+        mrCustomerActiveIndex = -1;
+    }
+
+
+    // ==========================================
+    // CHECK DROPDOWN STATE
+    // ==========================================
+
+    function isMrCustomerDropdownOpen() {
+
+        return !document.getElementById(
+            "mrCustomerDropdown"
+        ).classList.contains("d-none");
+    }
+
+
+    // ==========================================
+    // KEYBOARD NAVIGATION
+    // ==========================================
+
+    function handleMrCustomerKeyboard(event) {
+
+        const searchInput =
+            document.getElementById("mrCustomerSearch");
+
+        if (event.key === "Escape") {
+
+            closeMrCustomerDropdown();
+
+            return;
+        }
+
+        if (event.key === "Tab") {
+
+            closeMrCustomerDropdown();
+
+            return;
+        }
+
+        if (event.key === "ArrowDown" ||
+            event.key === "ArrowUp") {
+
+            event.preventDefault();
+
+            if (!isMrCustomerDropdownOpen()) {
+
+                filterMrCustomers(
+                    mrSelectedCustomer
+                        ? ""
+                        : searchInput.value
+                );
+
+                openMrCustomerDropdown();
+            }
+
+            if (mrFilteredCustomers.length === 0) {
+
+                return;
+            }
+
+            if (event.key === "ArrowDown") {
+
+                mrCustomerActiveIndex = Math.min(
+                    mrCustomerActiveIndex + 1,
+                    mrFilteredCustomers.length - 1
+                );
+
+            } else {
+
+                mrCustomerActiveIndex =
+                    mrCustomerActiveIndex < 0
+                        ? mrFilteredCustomers.length - 1
+                        : Math.max(
+                            mrCustomerActiveIndex - 1,
+                            0
+                        );
+            }
+
+            highlightMrCustomerItem();
+
+            return;
+        }
+
+        if (event.key === "Enter" &&
+            isMrCustomerDropdownOpen()) {
+
+            event.preventDefault();
+
+            if (mrCustomerActiveIndex >= 0) {
+
+                const customer =
+                    mrFilteredCustomers[
+                        mrCustomerActiveIndex
+                    ];
+
+                selectMrCustomer(customer);
+            }
+        }
+    }
+
+
+    // ==========================================
+    // HIGHLIGHT ACTIVE CUSTOMER
+    // ==========================================
+
+    function highlightMrCustomerItem() {
+
+        const items = document.querySelectorAll(
+            "#mrCustomerResults .mr-customer-item"
+        );
+
+        items.forEach((item, index) => {
+
+            item.classList.toggle(
+                "active",
+                index === mrCustomerActiveIndex
+            );
+        });
+
+        const activeItem = items[mrCustomerActiveIndex];
+
+        if (activeItem) {
+
+            document.getElementById(
+                "mrCustomerSearch"
+            ).setAttribute(
+                "aria-activedescendant",
+                activeItem.id
+            );
+
+            activeItem.scrollIntoView({
+                block: "nearest"
+            });
+        }
+    }
+
+        // ==========================================
+    // MR HEADER DATA COLLECTION HELPERS
+    // ==========================================
+
+    function getMrFieldValue(id) {
+
+        const element = document.getElementById(id);
+
+        if (!element) {
+
+            throw new Error(
+                `Required editor field is missing: ${id}`
+            );
+        }
+
+        return element.value.trim();
+    }
+
+
+    function getMrNullableText(id) {
+
+        const value = getMrFieldValue(id);
+
+        return value === "" ? null : value;
+    }
+
+
+    function getMrNullableDecimal(id, fieldName) {
+
+        const element = document.getElementById(id);
+
+        const value = getMrFieldValue(id);
+
+        if (element.validity.badInput) {
+
+            throw new Error(
+                `${fieldName} must be a valid number.`
+            );
+        }
+
+        if (value === "") {
+
+            return null;
+        }
+
+        const number = Number(value);
+
+        if (!Number.isFinite(number) ||
+            number <= 0 ||
+            !element.validity.valid) {
+
+            throw new Error(
+                `${fieldName} must be a positive number ` +
+                `with a maximum of four decimal places.`
+            );
+        }
+
+        return number;
+    }
+
+
+    function getMrNullableInteger(id, fieldName) {
+
+        const element = document.getElementById(id);
+
+        const value = getMrFieldValue(id);
+
+        if (element.validity.badInput) {
+
+            throw new Error(
+                `${fieldName} must be a valid whole number.`
+            );
+        }
+
+        if (value === "") {
+
+            return null;
+        }
+
+        const number = Number(value);
+
+        if (!Number.isInteger(number) ||
+            number <= 0 ||
+            number > 2147483647) {
+
+            throw new Error(
+                `${fieldName} must be a positive whole number.`
+            );
+        }
+
+        return number;
+    }
+
+
+    // ==========================================
+    // COLLECT MR HEADER
+    // ==========================================
+
+    function collectMrHeader() {
+
+        const revisionText =
+            getMrFieldValue("revisionNo");
+
+        const revisionNo = Number(revisionText);
+
+        if (!/^\d+$/.test(revisionText) ||
+            !Number.isInteger(revisionNo) ||
+            revisionNo <= 0 ||
+            revisionNo > 2147483647) {
+
+            throw new Error(
+                "Revision No. must be a positive whole number."
+            );
+        }
+
+        const header = {
+
+            mrNo:
+                getMrFieldValue("mrNo"),
+
+            revisionNo:
+                revisionNo,
+
+            productId:
+                getMrFieldValue("productId"),
+
+            customerId:
+                getMrNullableText("customerId"),
+
+            branchId:
+                null,
+
+            templateType:
+                getMrFieldValue("mrFormat"),
+
+            batchSize: null,
+
+            batchUom: null,
+
+            batchSizeText:
+                getMrNullableText("mrBatchSize"),
+
+            packagingSize: null,
+
+            packagingUom: null,
+
+            packagingSizeText:
+                getMrNullableText("mrPackagingSize"),
+
+            packagingQuantity:
+                getMrNullableInteger(
+                    "mrPackagingQuantity",
+                    "Planned Packaging Quantity"
+                ),
+
+            station:
+                getMrNullableText("mrStation"),
+
+            remarks:
+                null
+
+        };
+
+        return header;
+    }
+
+
+    // ==========================================
+    // VALIDATE MR HEADER
+    // ==========================================
+
+    function validateMrHeader(header, isDraft = false) {
+
+        const errors = [];
+
+        const allowedFormats = [
+            "WSP",
+            "LS",
+            "BM",
+            "FP"
+        ];
+
+        if (!header.mrNo) {
+
+            errors.push(
+                "Manufacturing Record No. is required."
+            );
+
+        } else if (header.mrNo.length > 50) {
+
+            errors.push(
+                "Manufacturing Record No. must not exceed 50 characters."
+            );
+        }
+
+        if (!header.productId) {
+
+            errors.push(
+                "Please select a finished product."
+            );
+        }
+
+        if (!allowedFormats.includes(header.templateType)) {
+
+            errors.push(
+                "Please select a valid MR format."
+            );
+        }
+
+        if (header.batchSizeText && header.batchSizeText.length > 100) {
+            errors.push("Batch Size must not exceed 100 characters.");
+        }
+
+        if (header.packagingSizeText && header.packagingSizeText.length > 100) {
+            errors.push("Packaging Size must not exceed 100 characters.");
+        }
+
+        if (header.station &&
+            header.station.length > 100) {
+
+            errors.push(
+                "Station must not exceed 100 characters."
+            );
+        }
+
+        // Additional validation for complete MR Master.
+
+        if (!isDraft) {
+
+            if (!header.customerId) {
+
+                errors.push(
+                    "Please select a customer."
+                );
+            }
+
+            if (!header.batchSizeText) {
+
+                errors.push(
+                    "Batch Size is required."
+                );
+            }
+
+            if (!header.packagingSizeText) {
+
+                errors.push(
+                    "Packaging Size is required."
+                );
+            }
+
+            if (header.packagingQuantity === null) {
+
+                errors.push(
+                    "Planned Packaging Quantity is required."
+                );
+            }
+
+            if (!header.station) {
+
+                errors.push(
+                    "Station is required."
+                );
+            }
+        }
+
+        return errors;
+    }
+        // ==========================================
+    // COLLECT PAGE 2 FORMULATION MATERIALS
+    // ==========================================
+
+    function collectMrFormulations(isDraft = false) {
+
+        const body = document.getElementById(
+            "dispensingMaterialBody"
+        );
+
+        if (!body) {
+
+            throw new Error(
+                "Page 2 formulation table was not found."
+            );
+        }
+
+        const rows = body.querySelectorAll("tr");
+
+        const formulations = [];
+
+        rows.forEach((row, index) => {
+
+            const rowNumber = index + 1;
+
+            const materialInput =
+                row.querySelector(".mr-material-id");
+
+            const quantityInput =
+                row.querySelector(".mr-material-qty");
+
+            const uomInput =
+                row.querySelector(".mr-material-uom");
+
+            if (!materialInput ||
+                !quantityInput ||
+                !uomInput) {
+
+                throw new Error(
+                    `Invalid formulation row ${rowNumber}.`
+                );
+            }
+
+            const materialIdText =
+                materialInput.value.trim();
+
+            const quantityText =
+                quantityInput.value.trim();
+
+            const uom =
+                uomInput.value.trim().toUpperCase();
+
+            const requiredQuantity =
+                Number(quantityText);
+
+            // Reject invalid numeric input.
+
+            if (quantityInput.validity.badInput) {
+
+                throw new Error(
+                    `Page 2, Row ${rowNumber}: ` +
+                    `Invalid required quantity.`
+                );
+            }
+
+            // Ignore completely empty material rows.
+
+            if (!materialIdText &&
+                (!quantityText || requiredQuantity === 0)) {
+
+                return;
+            }
+
+            // Quantity entered without selecting a material.
+
+            if (!materialIdText) {
+
+                throw new Error(
+                    `Page 2, Row ${rowNumber}: ` +
+                    `Please select a material.`
+                );
+            }
+
+            const materialId =
+                Number(materialIdText);
+
+            if (!Number.isInteger(materialId) ||
+                materialId <= 0 ||
+                materialId > 2147483647) {
+
+                throw new Error(
+                    `Page 2, Row ${rowNumber}: ` +
+                    `Invalid Material ID.`
+                );
+            }
+
+            // Validate required quantity.
+
+            if (!Number.isFinite(requiredQuantity) ||
+                requiredQuantity <= 0 ||
+                !quantityInput.validity.valid) {
+
+                throw new Error(
+                    `Page 2, Row ${rowNumber}: ` +
+                    `Required quantity must be a valid ` +
+                    `number greater than zero.`
+                );
+            }
+
+            // Validate unit of measurement.
+
+            if (!uom) {
+
+                throw new Error(
+                    `Page 2, Row ${rowNumber}: ` +
+                    `Unit of measurement is missing.`
+                );
+            }
+
+            const remarksInput =
+                row.querySelector(".mr-material-remarks");
+
+            const remarks =
+                remarksInput?.value.trim() || null;
+
+            // Add material to the formulation payload.
+
+            formulations.push({
+
+                materialId: materialId,
+
+                lineNo: formulations.length + 1,
+
+                requiredQuantity: requiredQuantity,
+
+                uom: uom,
+
+                remarks: remarks
+
+            });
+
+        });
+
+        // Complete MR Master must contain materials.
+
+        if (!isDraft && formulations.length === 0) {
+
+            throw new Error(
+                "Please add at least one formulation " +
+                "material on Page 2."
+            );
+        }
+
+        return formulations;
+    }
+
+        // ==========================================
+    // COLLECT PAGE 5 PACKAGING MATERIALS
+    // ALL MR FORMATS: BM, WSP, LS, FP
+    // ==========================================
+
+    function collectMrPackagingMaterials(isDraft = false) {
+
+        const format = getMrFieldValue("mrFormat");
+
+        const formatPrefixes = {
+
+            BM: "bm",
+
+            WSP: "wsp",
+
+            LS: "ls",
+
+            FP: "fp"
+
+        };
+
+        const prefix = formatPrefixes[format];
+
+        if (!prefix) {
+
+            throw new Error(
+                "Invalid Manufacturing Record format."
+            );
+        }
+
+        const body = document.getElementById(
+            `${prefix}PackagingMaterialBody`
+        );
+
+        if (!body) {
+
+            throw new Error(
+                `Page 5 packaging material table ` +
+                `was not found for ${format}.`
+            );
+        }
+
+        const rows = body.querySelectorAll("tr");
+
+        const packagingMaterials = [];
+
+        rows.forEach((row, index) => {
+
+            const rowNumber = index + 1;
+
+            const materialInput = row.querySelector(
+                `.${prefix}-pm-material`
+            );
+
+            const quantityInput = row.querySelector(
+                `.${prefix}-pm-qty`
+            );
+
+            const uomInput = row.querySelector(
+                `.${prefix}-pm-uom`
+            );
+
+            if (!materialInput ||
+                !quantityInput ||
+                !uomInput) {
+
+                throw new Error(
+                    `Page 5 (${format}), Row ${rowNumber}: ` +
+                    `Invalid packaging material row.`
+                );
+            }
+
+            const materialIdText =
+                materialInput.value.trim();
+
+            const quantityText =
+                quantityInput.value.trim();
+
+            const requiredQuantity =
+                Number(quantityText);
+
+            const uom =
+                uomInput.value.trim().toUpperCase();
+
+            // Reject invalid numeric input.
+
+            if (quantityInput.validity.badInput) {
+
+                throw new Error(
+                    `Page 5 (${format}), Row ${rowNumber}: ` +
+                    `Invalid required quantity.`
+                );
+            }
+
+            // Ignore completely empty rows.
+
+            if (!materialIdText &&
+                (!quantityText || requiredQuantity === 0)) {
+
+                return;
+            }
+
+            // Material must be selected.
+
+            if (!materialIdText) {
+
+                throw new Error(
+                    `Page 5 (${format}), Row ${rowNumber}: ` +
+                    `Please select a packaging material.`
+                );
+            }
+
+            const materialId =
+                Number(materialIdText);
+
+            // Validate material ID.
+
+            if (!Number.isInteger(materialId) ||
+                materialId <= 0 ||
+                materialId > 2147483647) {
+
+                throw new Error(
+                    `Page 5 (${format}), Row ${rowNumber}: ` +
+                    `Invalid Material ID.`
+                );
+            }
+
+            // Validate required quantity.
+
+            if (!Number.isFinite(requiredQuantity) ||
+                requiredQuantity <= 0 ||
+                !quantityInput.validity.valid) {
+
+                throw new Error(
+                    `Page 5 (${format}), Row ${rowNumber}: ` +
+                    `Required quantity must be a valid ` +
+                    `number greater than zero.`
+                );
+            }
+
+            // Validate unit of measurement.
+
+            if (!uom) {
+
+                throw new Error(
+                    `Page 5 (${format}), Row ${rowNumber}: ` +
+                    `Unit of measurement is missing.`
+                );
+            }
+
+            // Optional packaging type.
+
+            const packagingTypeInput =
+                row.querySelector(
+                    `.${prefix}-pm-type`
+                );
+
+            const packagingType =
+                packagingTypeInput?.value
+                    .trim()
+                    .toUpperCase() || "OTHER";
+
+            // Optional remarks.
+
+            const remarksInput =
+                row.querySelector(
+                    `.${prefix}-pm-remarks`
+                );
+
+            const remarks =
+                remarksInput?.value.trim() || null;
+
+            // Add packaging material to payload.
+
+            packagingMaterials.push({
+
+                materialId: materialId,
+
+                lineNo: packagingMaterials.length + 1,
+
+                requiredQuantity: requiredQuantity,
+
+                uom: uom,
+
+                packagingType: packagingType,
+
+                remarks: remarks
+
+            });
+
+        });
+
+        // Complete MR Master must contain
+        // at least one packaging material.
+
+        if (!isDraft && packagingMaterials.length === 0) {
+
+            throw new Error(
+                `Please add at least one packaging ` +
+                `material on Page 5 (${format}).`
+            );
+        }
+
+        return packagingMaterials;
+    }
+
+        // ==========================================
+    // COLLECT COMMON PAGE 1 DATA
+    // ==========================================
+
+    function collectMrPage1Data() {
+
+        return {
+
+            pageNo: 1,
+
+            schemaVersion: 1,
+
+            pageData: {}
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT COMMON PAGE 2 DATA
+    // DISPENSING INSTRUCTIONS
+    // ==========================================
+
+    function collectMrPage2Data() {
+
+        const body = document.getElementById(
+            "dispensingInstructionBody"
+        );
+
+        if (!body) {
+
+            throw new Error(
+                "Page 2 dispensing instruction table was not found."
+            );
+        }
+
+        const rows = Array.from(body.rows);
+
+        const dispensingInstructions = [];
+
+        // Validate maximum instruction rows.
+
+        if (rows.length > 14) {
+
+            throw new Error(
+                "Page 2 allows a maximum of 14 dispensing instructions."
+            );
+        }
+
+        rows.forEach((row, index) => {
+
+            const rowNumber = index + 1;
+
+            const instructionInput =
+                row.querySelector(".mr-instruction-text");
+
+            const responsibleInput =
+                row.querySelector(".mr-instruction-responsible");
+
+            if (!instructionInput ||
+                !responsibleInput) {
+
+                throw new Error(
+                    `Page 2, Instruction Row ${rowNumber}: ` +
+                    `Invalid instruction fields.`
+                );
+            }
+
+            const instruction =
+                instructionInput.value.trim();
+
+            const responsible =
+                responsibleInput.value.trim();
+
+            // Ignore completely empty rows.
+
+            if (!instruction && !responsible) {
+
+                return;
+            }
+
+            // Prevent saving a responsible person
+            // without an instruction.
+
+            if (!instruction) {
+
+                throw new Error(
+                    `Page 2, Instruction Row ${rowNumber}: ` +
+                    `Please enter the dispensing instruction.`
+                );
+            }
+
+            // Add instruction to page data.
+
+            dispensingInstructions.push({
+
+                lineNo:
+                    dispensingInstructions.length + 1,
+
+                instruction:
+                    instruction,
+
+                responsible:
+                    responsible || null
+
+            });
+
+        });
+
+        // Return Page 2 data.
+
+        return {
+
+            pageNo: 2,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                dispensingInstructions:
+                    dispensingInstructions
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT COMMON PAGE 3 DATA
+    // LINE CLEARANCE CHECKLIST
+    // ==========================================
+
+
+
+    function collectMrPage3Data() {
+
+        if (typeof window.getMrPage3Data !== "function") {
+
+            throw new Error(
+                "Page 3 checklist collector is not initialized."
+            );
+        }
+
+        const data = window.getMrPage3Data();
+
+        if (!data || !Array.isArray(data.checklist)) {
+
+            throw new Error(
+                "Invalid Page 3 checklist data."
+            );
+        }
+
+        const maxRows = 13;
+
+        const allowedCategories = [
+
+            "CLEANLINESS",
+
+            "EQUIPMENT"
+
+        ];
+
+        if (data.checklist.length > maxRows) {
+
+            throw new Error(
+                "Page 3 allows a maximum of 13 checklist items."
+            );
+        }
+
+        const checklist = [];
+
+        data.checklist.forEach((item, index) => {
+
+            const rowNumber = index + 1;
+
+            const description =
+                String(item.description ?? "").trim();
+
+            const category =
+                String(item.category ?? "")
+                    .trim()
+                    .toUpperCase();
+
+            // Ignore empty checklist descriptions.
+
+            if (!description) {
+
+                return;
+            }
+
+            // Validate inspection category.
+
+            if (!allowedCategories.includes(category)) {
+
+                throw new Error(
+                    `Page 3, Checklist Row ${rowNumber}: ` +
+                    `Invalid inspection category.`
+                );
+            }
+
+            // Add standard checklist item.
+
+            checklist.push({
+
+                sequence:
+                    checklist.length + 1,
+
+                description:
+                    description,
+
+                category:
+                    category
+
+            });
+
+        });
+
+        // Return Page 3 data.
+
+        return {
+
+            pageNo: 3,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                checklist: checklist
+
+            }
+
+        };
+    }
+        // ==========================================
+    // COLLECT BM PAGE 4 DATA
+    // BATCH PROCESSING RECORD
+    // ==========================================
+
+    function collectBmPage4Data() {
+
+        const processingBody =
+            document.getElementById(
+                "bmProcessingInstructionBody"
+            );
+
+        const loadingBody =
+            document.getElementById(
+                "bmLoadingInstructionBody"
+            );
+
+        if (!processingBody || !loadingBody) {
+
+            throw new Error(
+                "BM Page 4 instruction tables were not found."
+            );
+        }
+
+        // ======================================
+        // PROCESSING PROCEDURE
+        // ======================================
+
+        const processingInstructions = [];
+
+        Array.from(processingBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".bm-processing-instruction"
+                    );
+
+                if (!instructionInput) {
+
+                    throw new Error(
+                        `BM Page 4, Processing Row ${index + 1}: ` +
+                        `Instruction field was not found.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                // Ignore empty instructions.
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                processingInstructions.push({
+
+                    lineNo:
+                        processingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // LOADING PROCEDURE
+        // ======================================
+
+        const loadingInstructions = [];
+
+        Array.from(loadingBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".bm-loading-instruction"
+                    );
+
+                const responsibleInput =
+                    row.querySelector(
+                        ".bm-loading-responsible"
+                    );
+
+                if (!instructionInput ||
+                    !responsibleInput) {
+
+                    throw new Error(
+                        `BM Page 4, Loading Row ${index + 1}: ` +
+                        `Invalid instruction fields.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                const responsible =
+                    responsibleInput.value.trim();
+
+                // Ignore completely empty rows.
+
+                if (!instruction && !responsible) {
+
+                    return;
+                }
+
+                // Validate incomplete instructions.
+
+                if (!instruction) {
+
+                    throw new Error(
+                        `BM Page 4, Loading Row ${index + 1}: ` +
+                        `Please enter the loading instruction.`
+                    );
+                }
+
+                loadingInstructions.push({
+
+                    lineNo:
+                        loadingInstructions.length + 1,
+
+                    instruction:
+                        instruction,
+
+                    responsible:
+                        responsible || null
+
+                });
+
+            });
+
+        // ======================================
+        // PROCESSING CRITERIA NUMBER HELPER
+        // ======================================
+
+        function readCriteriaNumber(
+            id,
+            fieldName,
+            minimum = null
+        ) {
+
+            const input =
+                document.getElementById(id);
+
+            const value =
+                getMrFieldValue(id);
+
+            if (input.validity.badInput) {
+
+                throw new Error(
+                    `${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number = Number(value);
+
+            if (!Number.isFinite(number) ||
+                !input.validity.valid ||
+                (minimum !== null && number < minimum)) {
+
+                throw new Error(
+                    `${fieldName} contains an invalid value.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // PROCESSING CRITERIA
+        // ======================================
+
+        const sieveSize =
+            getMrNullableText("bmSieveSize");
+
+        const allowedSieveSizes = [
+
+            "20",
+
+            "16",
+
+            "14",
+
+            "NA"
+
+        ];
+
+        if (sieveSize !== null &&
+            !allowedSieveSizes.includes(sieveSize)) {
+
+            throw new Error(
+                "BM Page 4: Invalid sieve size."
+            );
+        }
+
+        const processingCriteria = {
+
+            mixerNumber:
+                getMrNullableText("bmMixerNumber"),
+
+            station:
+                getMrNullableText("bmStation"),
+
+            maxAreaTemperatureC:
+                readCriteriaNumber(
+                    "bmAreaTemperature",
+                    "Maximum Area Temperature"
+                ),
+
+            mixingTimeMinutes:
+                readCriteriaNumber(
+                    "bmMixingTime",
+                    "Mixing Time",
+                    0
+                ),
+
+            mixingSpeedRpm:
+                readCriteriaNumber(
+                    "bmMixingSpeed",
+                    "Mixing Speed",
+                    0
+                ),
+
+            sieveSize:
+                sieveSize,
+
+            sieveCondition:
+                getMrNullableText("bmSieveCondition")
+
+        };
+
+        // ======================================
+        // RETURN BM PAGE 4 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 4,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingInstructions:
+                    processingInstructions,
+
+                loadingInstructions:
+                    loadingInstructions,
+
+                processingCriteria:
+                    processingCriteria
+
+            }
+
+        };
+    }
+        // ==========================================
+    // COLLECT WSP PAGE 4 DATA
+    // BATCH PROCESSING RECORD
+    // ==========================================
+
+    function collectWspPage4Data() {
+
+        const processingBody =
+            document.getElementById(
+                "wspProcessingInstructionBody"
+            );
+
+        const loadingBody =
+            document.getElementById(
+                "wspLoadingInstructionBody"
+            );
+
+        if (!processingBody || !loadingBody) {
+
+            throw new Error(
+                "WSP Page 4 instruction tables were not found."
+            );
+        }
+
+        // ======================================
+        // PROCESSING PROCEDURE
+        // ======================================
+
+        const processingInstructions = [];
+
+        Array.from(processingBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".wsp-processing-instruction"
+                    );
+
+                if (!instructionInput) {
+
+                    throw new Error(
+                        `WSP Page 4, Processing Row ${index + 1}: ` +
+                        `Instruction field was not found.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                // Ignore empty instructions.
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                processingInstructions.push({
+
+                    lineNo:
+                        processingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // LOADING PROCEDURE
+        // ======================================
+
+        const loadingInstructions = [];
+
+        Array.from(loadingBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".wsp-loading-instruction"
+                    );
+
+                const responsibleInput =
+                    row.querySelector(
+                        ".wsp-loading-responsible"
+                    );
+
+                if (!instructionInput ||
+                    !responsibleInput) {
+
+                    throw new Error(
+                        `WSP Page 4, Loading Row ${index + 1}: ` +
+                        `Invalid instruction fields.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                const responsible =
+                    responsibleInput.value.trim();
+
+                // Ignore completely empty rows.
+
+                if (!instruction && !responsible) {
+
+                    return;
+                }
+
+                // Validate incomplete instructions.
+
+                if (!instruction) {
+
+                    throw new Error(
+                        `WSP Page 4, Loading Row ${index + 1}: ` +
+                        `Please enter the loading instruction.`
+                    );
+                }
+
+                loadingInstructions.push({
+
+                    lineNo:
+                        loadingInstructions.length + 1,
+
+                    instruction:
+                        instruction,
+
+                    responsible:
+                        responsible || null
+
+                });
+
+            });
+
+        // ======================================
+        // PROCESSING CRITERIA NUMBER HELPER
+        // ======================================
+
+        function readCriteriaNumber(
+            id,
+            fieldName,
+            minimum = null
+        ) {
+
+            const input =
+                document.getElementById(id);
+
+            const value =
+                getMrFieldValue(id);
+
+            if (input.validity.badInput) {
+
+                throw new Error(
+                    `${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number = Number(value);
+
+            if (!Number.isFinite(number) ||
+                !input.validity.valid ||
+                (minimum !== null && number < minimum)) {
+
+                throw new Error(
+                    `${fieldName} contains an invalid value.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // PROCESSING CRITERIA
+        // ======================================
+
+        const sieveSize =
+            getMrNullableText("wspSieveSize");
+
+        const allowedSieveSizes = [
+
+            "20",
+
+            "16",
+
+            "14",
+
+            "NA"
+
+        ];
+
+        if (sieveSize !== null &&
+            !allowedSieveSizes.includes(sieveSize)) {
+
+            throw new Error(
+                "WSP Page 4: Invalid sieve size."
+            );
+        }
+
+        const processingCriteria = {
+
+            mixerNumber:
+                getMrNullableText("wspMixerNumber"),
+
+            station:
+                getMrNullableText("wspStation"),
+
+            maxAreaTemperatureC:
+                readCriteriaNumber(
+                    "wspAreaTemperature",
+                    "Maximum Area Temperature"
+                ),
+
+            mixingTimeMinutes:
+                readCriteriaNumber(
+                    "wspMixingTime",
+                    "Mixing Time",
+                    0
+                ),
+
+            mixingSpeedRpm:
+                readCriteriaNumber(
+                    "wspMixingSpeed",
+                    "Mixing Speed",
+                    0
+                ),
+
+            sieveSize:
+                sieveSize,
+
+            sieveCondition:
+                getMrNullableText("wspSieveCondition")
+
+        };
+
+        // ======================================
+        // RETURN WSP PAGE 4 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 4,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingInstructions:
+                    processingInstructions,
+
+                loadingInstructions:
+                    loadingInstructions,
+
+                processingCriteria:
+                    processingCriteria
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT LS PAGE 4 DATA
+    // BATCH PROCESSING RECORD
+    // ==========================================
+
+    function collectLsPage4Data() {
+
+        const instructionBody =
+            document.getElementById(
+                "lsPage4InstructionBody"
+            );
+
+        if (!instructionBody) {
+
+            throw new Error(
+                "LS Page 4 instruction table was not found."
+            );
+        }
+
+        if (instructionBody.dataset.initialized !== "true") {
+
+            throw new Error(
+                "LS Page 4 has not been initialized."
+            );
+        }
+
+        // ======================================
+        // PROCESSING PROCEDURE
+        // ======================================
+
+        const processingInstructions = [];
+
+        Array.from(instructionBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".ls-page4-instruction"
+                    );
+
+                if (!instructionInput) {
+
+                    throw new Error(
+                        `LS Page 4, Processing Row ${index + 1}: ` +
+                        `Instruction field was not found.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                // Ignore empty instructions.
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                processingInstructions.push({
+
+                    lineNo:
+                        processingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // PROCESSING CRITERIA NUMBER HELPER
+        // ======================================
+
+        function readCriteriaNumber(
+            id,
+            fieldName,
+            minimum = null
+        ) {
+
+            const input =
+                document.getElementById(id);
+
+            const value =
+                getMrFieldValue(id);
+
+            if (input.validity.badInput) {
+
+                throw new Error(
+                    `${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number = Number(value);
+
+            if (!Number.isFinite(number) ||
+                !input.validity.valid ||
+                (minimum !== null && number < minimum)) {
+
+                throw new Error(
+                    `${fieldName} contains an invalid value.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // VALIDATE SIEVE SIZE
+        // ======================================
+
+        const sieveSize =
+            getMrNullableText("lsPage4SieveSize");
+
+        const allowedSieveSizes = [
+
+            "20",
+
+            "16",
+
+            "14",
+
+            "NA"
+
+        ];
+
+        if (sieveSize !== null &&
+            !allowedSieveSizes.includes(sieveSize)) {
+
+            throw new Error(
+                "LS Page 4: Invalid sieve size."
+            );
+        }
+
+        // ======================================
+        // PROCESSING CRITERIA
+        // ======================================
+
+        const processingCriteria = {
+
+            mixerNumber:
+                getMrNullableText(
+                    "lsPage4MixerNumber"
+                ),
+
+            station:
+                getMrNullableText(
+                    "lsPage4Station"
+                ),
+
+            maxAreaTemperatureC:
+                readCriteriaNumber(
+                    "lsPage4MaxTemperature",
+                    "Maximum Area Temperature"
+                ),
+
+            mixingTimeMinutes:
+                readCriteriaNumber(
+                    "lsPage4MixingTime",
+                    "Mixing Time",
+                    0
+                ),
+
+            mixingSpeed:
+                getMrNullableText(
+                    "lsPage4MixingSpeed"
+                ),
+
+            sieveSize:
+                sieveSize,
+
+            sieveCondition:
+                getMrNullableText(
+                    "lsPage4SieveCondition"
+                )
+
+        };
+
+        // ======================================
+        // RETURN LS PAGE 4 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 4,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingInstructions:
+                    processingInstructions,
+
+                processingCriteria:
+                    processingCriteria
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT FP PAGE 4 DATA
+    // BATCH PROCESSING RECORD
+    // ==========================================
+
+    function collectFpPage4Data() {
+
+        const processingBody =
+            document.getElementById(
+                "fpProcessingInstructionBody"
+            );
+
+        const loadingBody =
+            document.getElementById(
+                "fpLoadingInstructionBody"
+            );
+
+        if (!processingBody || !loadingBody) {
+
+            throw new Error(
+                "FP Page 4 instruction tables were not found."
+            );
+        }
+
+        // ======================================
+        // PROCESSING PROCEDURE
+        // ======================================
+
+        const processingInstructions = [];
+
+        Array.from(processingBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".fp-processing-instruction"
+                    );
+
+                if (!instructionInput) {
+
+                    throw new Error(
+                        `FP Page 4, Processing Row ${index + 1}: ` +
+                        `Instruction field was not found.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                processingInstructions.push({
+
+                    lineNo:
+                        processingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // LOADING PROCEDURE
+        // ======================================
+
+        const loadingInstructions = [];
+
+        Array.from(loadingBody.rows)
+            .forEach((row, index) => {
+
+                const instructionInput =
+                    row.querySelector(
+                        ".fp-loading-instruction"
+                    );
+
+                const responsibleInput =
+                    row.querySelector(
+                        ".fp-loading-responsible"
+                    );
+
+                if (!instructionInput ||
+                    !responsibleInput) {
+
+                    throw new Error(
+                        `FP Page 4, Loading Row ${index + 1}: ` +
+                        `Invalid instruction fields.`
+                    );
+                }
+
+                const instruction =
+                    instructionInput.value.trim();
+
+                const responsible =
+                    responsibleInput.value.trim();
+
+                // Ignore completely empty rows.
+
+                if (!instruction && !responsible) {
+
+                    return;
+                }
+
+                // Validate incomplete instructions.
+
+                if (!instruction) {
+
+                    throw new Error(
+                        `FP Page 4, Loading Row ${index + 1}: ` +
+                        `Please enter the loading instruction.`
+                    );
+                }
+
+                loadingInstructions.push({
+
+                    lineNo:
+                        loadingInstructions.length + 1,
+
+                    instruction:
+                        instruction,
+
+                    responsible:
+                        responsible || null
+
+                });
+
+            });
+
+        // ======================================
+        // PROCESSING CRITERIA NUMBER HELPER
+        // ======================================
+
+        function readCriteriaNumber(
+            id,
+            fieldName,
+            minimum = null
+        ) {
+
+            const input =
+                document.getElementById(id);
+
+            const value =
+                getMrFieldValue(id);
+
+            if (input.validity.badInput) {
+
+                throw new Error(
+                    `${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number = Number(value);
+
+            if (!Number.isFinite(number) ||
+                !input.validity.valid ||
+                (minimum !== null && number < minimum)) {
+
+                throw new Error(
+                    `${fieldName} contains an invalid value.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // VALIDATE SIEVE SIZE
+        // ======================================
+
+        const sieveSize =
+            getMrNullableText("fpSieveSize");
+
+        const allowedSieveSizes = [
+
+            "20",
+
+            "16",
+
+            "14",
+
+            "NA"
+
+        ];
+
+        if (sieveSize !== null &&
+            !allowedSieveSizes.includes(sieveSize)) {
+
+            throw new Error(
+                "FP Page 4: Invalid sieve size."
+            );
+        }
+
+        // ======================================
+        // PROCESSING CRITERIA
+        // ======================================
+
+        const processingCriteria = {
+
+            mixerNumber:
+                getMrNullableText("fpMixerNumber"),
+
+            station:
+                getMrNullableText("fpStation"),
+
+            maxAreaTemperatureC:
+                readCriteriaNumber(
+                    "fpAreaTemperature",
+                    "Maximum Area Temperature"
+                ),
+
+            mixingTimeMinutes:
+                readCriteriaNumber(
+                    "fpMixingTime",
+                    "Mixing Time",
+                    0
+                ),
+
+            mixingSpeedRpm:
+                readCriteriaNumber(
+                    "fpMixingSpeed",
+                    "Mixing Speed",
+                    0
+                ),
+
+            sieveSize:
+                sieveSize,
+
+            sieveCondition:
+                getMrNullableText("fpSieveCondition")
+
+        };
+
+        // ======================================
+        // RETURN FP PAGE 4 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 4,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingInstructions:
+                    processingInstructions,
+
+                loadingInstructions:
+                    loadingInstructions,
+
+                processingCriteria:
+                    processingCriteria
+
+            }
+
+        };
+    }
+
+
+        // ==========================================
+    // COLLECT PAGE 4 BASED ON SELECTED FORMAT
+    // ==========================================
+
+    function collectMrPage4Data() {
+
+        const format =
+            getMrFieldValue("mrFormat")
+                .toUpperCase();
+
+        switch (format) {
+
+            case "BM":
+
+                return collectBmPage4Data();
+
+            case "WSP":
+
+                return collectWspPage4Data();
+
+            case "LS":
+
+                return collectLsPage4Data();
+
+            case "FP":
+
+                return collectFpPage4Data();
+
+            default:
+
+                throw new Error(
+                    "Invalid Manufacturing Record format for Page 4."
+                );
+
+        }
+    }
+
+
+        // ==========================================
+    // COLLECT BM PAGE 5 DATA
+    // SAMPLING AND BATCH PACKAGING RECORD
+    // ==========================================
+
+    function collectBmPage5Data() {
+
+        const editor =
+            document.getElementById("bmPage5Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "BM Page 5 editor was not found."
+            );
+        }
+
+        if (editor.dataset.initialized !== "true") {
+
+            throw new Error(
+                "BM Page 5 has not been initialized."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - GET TABLE ROWS
+        // ======================================
+
+        function getRows(bodyId) {
+
+            const body =
+                document.getElementById(bodyId);
+
+            if (!body) {
+
+                throw new Error(
+                    `BM Page 5: Table ${bodyId} was not found.`
+                );
+            }
+
+            return Array.from(body.rows);
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ ROW FIELD
+        // ======================================
+
+        function readField(
+            row,
+            selector,
+            section,
+            rowNumber
+        ) {
+
+            const input =
+                row.querySelector(selector);
+
+            if (!input) {
+
+                throw new Error(
+                    `BM Page 5, ${section}, Row ${rowNumber}: ` +
+                    `Field ${selector} was not found.`
+                );
+            }
+
+            return input.value.trim();
+        }
+
+        // ======================================
+        // 1. SAMPLING PROCEDURE
+        // ======================================
+
+        const samplingInstructions = [];
+
+        getRows("bmSamplingInstructionBody")
+            .forEach((row, index) => {
+
+                const instruction = readField(
+                    row,
+                    ".bm-sampling-instruction",
+                    "Sampling Procedure",
+                    index + 1
+                );
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                samplingInstructions.push({
+
+                    lineNo:
+                        samplingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // 2. TECHNICAL SPECIFICATIONS
+        // ======================================
+
+        const technicalSpecifications = [];
+
+        getRows("bmTechnicalSpecificationBody")
+            .forEach((row, index) => {
+
+                const category = readField(
+                    row,
+                    ".bm-spec-category",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const parameter = readField(
+                    row,
+                    ".bm-spec-parameter",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const specification = readField(
+                    row,
+                    ".bm-spec-value",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                // Ignore completely empty rows.
+
+                if (!category &&
+                    !parameter &&
+                    !specification) {
+
+                    return;
+                }
+
+                // Reject incomplete specifications.
+
+                if (!category ||
+                    !parameter ||
+                    !specification) {
+
+                    throw new Error(
+                        `BM Page 5, Technical Specification ` +
+                        `Row ${index + 1}: Please complete ` +
+                        `the category, parameter and specification.`
+                    );
+                }
+
+                technicalSpecifications.push({
+
+                    lineNo:
+                        technicalSpecifications.length + 1,
+
+                    category:
+                        category,
+
+                    parameter:
+                        parameter,
+
+                    specification:
+                        specification
+
+                });
+
+            });
+
+        // ======================================
+        // 3. PACKAGING PROCEDURE
+        // ======================================
+
+        const packagingInstructions = [];
+
+        const packagingRows =
+            getRows("bmPackagingInstructionBody");
+
+        if (packagingRows.length > 14) {
+
+            throw new Error(
+                "BM Page 5 allows a maximum of " +
+                "14 packaging instruction rows."
+            );
+        }
+
+        packagingRows.forEach((row, index) => {
+
+            const instruction = readField(
+                row,
+                ".bm-packaging-instruction",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            const responsible = readField(
+                row,
+                ".bm-packaging-responsible",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            // Ignore completely empty rows.
+
+            if (!instruction && !responsible) {
+
+                return;
+            }
+
+            if (!instruction) {
+
+                throw new Error(
+                    `BM Page 5, Packaging Instruction ` +
+                    `Row ${index + 1}: Please enter ` +
+                    `the packaging instruction.`
+                );
+            }
+
+            packagingInstructions.push({
+
+                lineNo:
+                    packagingInstructions.length + 1,
+
+                instruction:
+                    instruction,
+
+                responsible:
+                    responsible || null
+
+            });
+
+        });
+
+        // ======================================
+        // 4. EQUIPMENT REQUIREMENTS
+        // ======================================
+
+        const equipment = [];
+
+        getRows("bmPackagingEquipmentBody")
+            .forEach((row, index) => {
+
+                const name = readField(
+                    row,
+                    ".bm-equipment-name",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                const condition = readField(
+                    row,
+                    ".bm-equipment-condition",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                if (!name && !condition) {
+
+                    return;
+                }
+
+                if (!name || !condition) {
+
+                    throw new Error(
+                        `BM Page 5, Equipment Row ${index + 1}: ` +
+                        `Please enter the equipment name ` +
+                        `and required condition.`
+                    );
+                }
+
+                equipment.push({
+
+                    lineNo:
+                        equipment.length + 1,
+
+                    name:
+                        name,
+
+                    condition:
+                        condition
+
+                });
+
+            });
+
+        // ======================================
+        // 5. QC INSPECTION PARAMETERS
+        // ======================================
+
+        const qcParameters = [];
+
+        getRows("bmPackagingQcBody")
+            .forEach((row, index) => {
+
+                const parameter = readField(
+                    row,
+                    ".bm-qc-parameter",
+                    "QC Inspection Parameters",
+                    index + 1
+                );
+
+                if (!parameter) {
+
+                    return;
+                }
+
+                qcParameters.push({
+
+                    lineNo:
+                        qcParameters.length + 1,
+
+                    parameter:
+                        parameter
+
+                });
+
+            });
+
+        // ======================================
+        // RETURN BM PAGE 5 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 5,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                samplingInstructions:
+                    samplingInstructions,
+
+                technicalSpecifications:
+                    technicalSpecifications,
+
+                packagingInstructions:
+                    packagingInstructions,
+
+                equipment:
+                    equipment,
+
+                qcParameters:
+                    qcParameters
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT WSP PAGE 5 DATA
+    // SAMPLING AND BATCH PACKAGING RECORD
+    // ==========================================
+
+    function collectWspPage5Data() {
+
+        const editor =
+            document.getElementById("wspPage5Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "WSP Page 5 editor was not found."
+            );
+        }
+
+        if (editor.dataset.initialized !== "true") {
+
+            throw new Error(
+                "WSP Page 5 has not been initialized."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - GET TABLE ROWS
+        // ======================================
+
+        function getRows(bodyId) {
+
+            const body =
+                document.getElementById(bodyId);
+
+            if (!body) {
+
+                throw new Error(
+                    `WSP Page 5: Table ${bodyId} was not found.`
+                );
+            }
+
+            return Array.from(body.rows);
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ ROW FIELD
+        // ======================================
+
+        function readField(
+            row,
+            selector,
+            section,
+            rowNumber
+        ) {
+
+            const input =
+                row.querySelector(selector);
+
+            if (!input) {
+
+                throw new Error(
+                    `WSP Page 5, ${section}, Row ${rowNumber}: ` +
+                    `Field ${selector} was not found.`
+                );
+            }
+
+            return input.value.trim();
+        }
+
+        // ======================================
+        // 1. SAMPLING PROCEDURE
+        // ======================================
+
+        const samplingInstructions = [];
+
+        getRows("wspSamplingInstructionBody")
+            .forEach((row, index) => {
+
+                const instruction = readField(
+                    row,
+                    ".wsp-sampling-instruction",
+                    "Sampling Procedure",
+                    index + 1
+                );
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                samplingInstructions.push({
+
+                    lineNo:
+                        samplingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // 2. TECHNICAL SPECIFICATIONS
+        // ======================================
+
+        const technicalSpecifications = [];
+
+        getRows("wspTechnicalSpecificationBody")
+            .forEach((row, index) => {
+
+                const category = readField(
+                    row,
+                    ".wsp-spec-category",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const parameter = readField(
+                    row,
+                    ".wsp-spec-parameter",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const specification = readField(
+                    row,
+                    ".wsp-spec-value",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                // Ignore completely empty rows.
+
+                if (!category &&
+                    !parameter &&
+                    !specification) {
+
+                    return;
+                }
+
+                // Reject incomplete specifications.
+
+                if (!category ||
+                    !parameter ||
+                    !specification) {
+
+                    throw new Error(
+                        `WSP Page 5, Technical Specification ` +
+                        `Row ${index + 1}: Please complete ` +
+                        `the category, parameter and specification.`
+                    );
+                }
+
+                technicalSpecifications.push({
+
+                    lineNo:
+                        technicalSpecifications.length + 1,
+
+                    category:
+                        category,
+
+                    parameter:
+                        parameter,
+
+                    specification:
+                        specification
+
+                });
+
+            });
+
+        // ======================================
+        // 3. PACKAGING PROCEDURE
+        // ======================================
+
+        const packagingInstructions = [];
+
+        const packagingRows =
+            getRows("wspPackagingInstructionBody");
+
+        if (packagingRows.length > 16) {
+
+            throw new Error(
+                "WSP Page 5 allows a maximum of " +
+                "16 packaging instruction rows."
+            );
+        }
+
+        packagingRows.forEach((row, index) => {
+
+            const instruction = readField(
+                row,
+                ".wsp-packaging-instruction",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            const responsible = readField(
+                row,
+                ".wsp-packaging-responsible",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            // Ignore completely empty rows.
+
+            if (!instruction && !responsible) {
+
+                return;
+            }
+
+            if (!instruction) {
+
+                throw new Error(
+                    `WSP Page 5, Packaging Instruction ` +
+                    `Row ${index + 1}: Please enter ` +
+                    `the packaging instruction.`
+                );
+            }
+
+            packagingInstructions.push({
+
+                lineNo:
+                    packagingInstructions.length + 1,
+
+                instruction:
+                    instruction,
+
+                responsible:
+                    responsible || null
+
+            });
+
+        });
+
+        // ======================================
+        // 4. EQUIPMENT REQUIREMENTS
+        // ======================================
+
+        const equipment = [];
+
+        getRows("wspPackagingEquipmentBody")
+            .forEach((row, index) => {
+
+                const name = readField(
+                    row,
+                    ".wsp-equipment-name",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                const condition = readField(
+                    row,
+                    ".wsp-equipment-condition",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                if (!name && !condition) {
+
+                    return;
+                }
+
+                if (!name || !condition) {
+
+                    throw new Error(
+                        `WSP Page 5, Equipment Row ${index + 1}: ` +
+                        `Please enter the equipment name ` +
+                        `and required condition.`
+                    );
+                }
+
+                equipment.push({
+
+                    lineNo:
+                        equipment.length + 1,
+
+                    name:
+                        name,
+
+                    condition:
+                        condition
+
+                });
+
+            });
+
+        // ======================================
+        // 5. QC INSPECTION PARAMETERS
+        // ======================================
+
+        const qcParameters = [];
+
+        getRows("wspPackagingQcBody")
+            .forEach((row, index) => {
+
+                const parameter = readField(
+                    row,
+                    ".wsp-qc-parameter",
+                    "QC Inspection Parameters",
+                    index + 1
+                );
+
+                if (!parameter) {
+
+                    return;
+                }
+
+                qcParameters.push({
+
+                    lineNo:
+                        qcParameters.length + 1,
+
+                    parameter:
+                        parameter
+
+                });
+
+            });
+
+        // ======================================
+        // RETURN WSP PAGE 5 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 5,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                samplingInstructions:
+                    samplingInstructions,
+
+                technicalSpecifications:
+                    technicalSpecifications,
+
+                packagingInstructions:
+                    packagingInstructions,
+
+                equipment:
+                    equipment,
+
+                qcParameters:
+                    qcParameters
+
+            }
+
+        };
+    }
+
+
+      // ==========================================
+    // COLLECT ALL MR PAGE DATA
+    // ==========================================
+
+        // ==========================================
+    // COLLECT LS PAGE 5 DATA
+    // SAMPLING AND BATCH PACKAGING RECORD
+    // ==========================================
+
+    function collectLsPage5Data() {
+
+        const editor =
+            document.getElementById("lsPage5Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "LS Page 5 editor was not found."
+            );
+        }
+
+        if (editor.dataset.initialized !== "true") {
+
+            throw new Error(
+                "LS Page 5 has not been initialized."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - GET TABLE ROWS
+        // ======================================
+
+        function getRows(bodyId) {
+
+            const body =
+                document.getElementById(bodyId);
+
+            if (!body) {
+
+                throw new Error(
+                    `LS Page 5: Table ${bodyId} was not found.`
+                );
+            }
+
+            return Array.from(body.rows);
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ ROW FIELD
+        // ======================================
+
+        function readField(
+            row,
+            selector,
+            section,
+            rowNumber
+        ) {
+
+            const input =
+                row.querySelector(selector);
+
+            if (!input) {
+
+                throw new Error(
+                    `LS Page 5, ${section}, Row ${rowNumber}: ` +
+                    `Field ${selector} was not found.`
+                );
+            }
+
+            return input.value.trim();
+        }
+
+        // ======================================
+        // 1. SAMPLING PROCEDURE
+        // ======================================
+
+        const samplingInstructions = [];
+
+        getRows("lsSamplingInstructionBody")
+            .forEach((row, index) => {
+
+                const instruction = readField(
+                    row,
+                    ".ls-sampling-instruction",
+                    "Sampling Procedure",
+                    index + 1
+                );
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                samplingInstructions.push({
+
+                    lineNo:
+                        samplingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // 2. TECHNICAL SPECIFICATIONS
+        // ======================================
+
+        const technicalSpecifications = [];
+
+        getRows("lsTechnicalSpecificationBody")
+            .forEach((row, index) => {
+
+                const category = readField(
+                    row,
+                    ".ls-spec-category",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const parameter = readField(
+                    row,
+                    ".ls-spec-parameter",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const specification = readField(
+                    row,
+                    ".ls-spec-value",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                if (!category &&
+                    !parameter &&
+                    !specification) {
+
+                    return;
+                }
+
+                if (!category ||
+                    !parameter ||
+                    !specification) {
+
+                    throw new Error(
+                        `LS Page 5, Technical Specification ` +
+                        `Row ${index + 1}: Please complete ` +
+                        `the category, parameter and specification.`
+                    );
+                }
+
+                technicalSpecifications.push({
+
+                    lineNo:
+                        technicalSpecifications.length + 1,
+
+                    category:
+                        category,
+
+                    parameter:
+                        parameter,
+
+                    specification:
+                        specification
+
+                });
+
+            });
+
+        // ======================================
+        // 3. PACKAGING PROCEDURE
+        // ======================================
+
+        const packagingInstructions = [];
+
+        const packagingRows =
+            getRows("lsPackagingInstructionBody");
+
+        if (packagingRows.length > 15) {
+
+            throw new Error(
+                "LS Page 5 allows a maximum of " +
+                "15 packaging instruction rows."
+            );
+        }
+
+        packagingRows.forEach((row, index) => {
+
+            const instruction = readField(
+                row,
+                ".ls-packaging-instruction",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            const responsible = readField(
+                row,
+                ".ls-packaging-responsible",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            if (!instruction && !responsible) {
+
+                return;
+            }
+
+            if (!instruction) {
+
+                throw new Error(
+                    `LS Page 5, Packaging Instruction ` +
+                    `Row ${index + 1}: Please enter ` +
+                    `the packaging instruction.`
+                );
+            }
+
+            packagingInstructions.push({
+
+                lineNo:
+                    packagingInstructions.length + 1,
+
+                instruction:
+                    instruction,
+
+                responsible:
+                    responsible || null
+
+            });
+
+        });
+
+        // ======================================
+        // 4. EQUIPMENT REQUIREMENTS
+        // ======================================
+
+        const equipment = [];
+
+        getRows("lsPackagingEquipmentBody")
+            .forEach((row, index) => {
+
+                const name = readField(
+                    row,
+                    ".ls-equipment-name",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                const condition = readField(
+                    row,
+                    ".ls-equipment-condition",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                if (!name && !condition) {
+
+                    return;
+                }
+
+                if (!name || !condition) {
+
+                    throw new Error(
+                        `LS Page 5, Equipment Row ${index + 1}: ` +
+                        `Please enter the equipment name ` +
+                        `and required condition.`
+                    );
+                }
+
+                equipment.push({
+
+                    lineNo:
+                        equipment.length + 1,
+
+                    name:
+                        name,
+
+                    condition:
+                        condition
+
+                });
+
+            });
+
+        // ======================================
+        // 5. QC INSPECTION PARAMETERS
+        // ======================================
+
+        const qcParameters = [];
+
+        getRows("lsPackagingQcBody")
+            .forEach((row, index) => {
+
+                const parameter = readField(
+                    row,
+                    ".ls-qc-parameter",
+                    "QC Inspection Parameters",
+                    index + 1
+                );
+
+                if (!parameter) {
+
+                    return;
+                }
+
+                qcParameters.push({
+
+                    lineNo:
+                        qcParameters.length + 1,
+
+                    parameter:
+                        parameter
+
+                });
+
+            });
+
+        // ======================================
+        // RETURN LS PAGE 5 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 5,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                samplingInstructions:
+                    samplingInstructions,
+
+                technicalSpecifications:
+                    technicalSpecifications,
+
+                packagingInstructions:
+                    packagingInstructions,
+
+                equipment:
+                    equipment,
+
+                qcParameters:
+                    qcParameters
+
+            }
+
+        };
+    }
+
+     // ==========================================
+    // COLLECT FP PAGE 5 DATA
+    // SAMPLING AND BATCH PACKAGING RECORD
+    // ==========================================
+
+    function collectFpPage5Data() {
+
+        const editor =
+            document.getElementById("fpPage5Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "FP Page 5 editor was not found."
+            );
+        }
+
+        if (editor.dataset.initialized !== "true") {
+
+            throw new Error(
+                "FP Page 5 has not been initialized."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - GET TABLE ROWS
+        // ======================================
+
+        function getRows(bodyId) {
+
+            const body =
+                document.getElementById(bodyId);
+
+            if (!body) {
+
+                throw new Error(
+                    `FP Page 5: Table ${bodyId} was not found.`
+                );
+            }
+
+            return Array.from(body.rows);
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ ROW FIELD
+        // ======================================
+
+        function readField(
+            row,
+            selector,
+            section,
+            rowNumber
+        ) {
+
+            const input =
+                row.querySelector(selector);
+
+            if (!input) {
+
+                throw new Error(
+                    `FP Page 5, ${section}, Row ${rowNumber}: ` +
+                    `Field ${selector} was not found.`
+                );
+            }
+
+            return input.value.trim();
+        }
+
+        // ======================================
+        // 1. SAMPLING PROCEDURE
+        // ======================================
+
+        const samplingInstructions = [];
+
+        getRows("fpSamplingInstructionBody")
+            .forEach((row, index) => {
+
+                const instruction = readField(
+                    row,
+                    ".fp-sampling-instruction",
+                    "Sampling Procedure",
+                    index + 1
+                );
+
+                if (!instruction) {
+
+                    return;
+                }
+
+                samplingInstructions.push({
+
+                    lineNo:
+                        samplingInstructions.length + 1,
+
+                    instruction:
+                        instruction
+
+                });
+
+            });
+
+        // ======================================
+        // 2. TECHNICAL SPECIFICATIONS
+        // ======================================
+
+        const technicalSpecifications = [];
+
+        getRows("fpTechnicalSpecificationBody")
+            .forEach((row, index) => {
+
+                const category = readField(
+                    row,
+                    ".fp-spec-category",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const parameter = readField(
+                    row,
+                    ".fp-spec-parameter",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                const specification = readField(
+                    row,
+                    ".fp-spec-value",
+                    "Technical Specifications",
+                    index + 1
+                );
+
+                // Ignore completely empty rows.
+
+                if (!category &&
+                    !parameter &&
+                    !specification) {
+
+                    return;
+                }
+
+                // Reject incomplete specifications.
+
+                if (!category ||
+                    !parameter ||
+                    !specification) {
+
+                    throw new Error(
+                        `FP Page 5, Technical Specification ` +
+                        `Row ${index + 1}: Please complete ` +
+                        `the category, parameter and specification.`
+                    );
+                }
+
+                technicalSpecifications.push({
+
+                    lineNo:
+                        technicalSpecifications.length + 1,
+
+                    category:
+                        category,
+
+                    parameter:
+                        parameter,
+
+                    specification:
+                        specification
+
+                });
+
+            });
+
+        // ======================================
+        // 3. PACKAGING PROCEDURE
+        // ======================================
+
+        const packagingInstructions = [];
+
+        const packagingRows =
+            getRows("fpPackagingInstructionBody");
+
+        if (packagingRows.length > 13) {
+
+            throw new Error(
+                "FP Page 5 allows a maximum of " +
+                "13 packaging instruction rows."
+            );
+        }
+
+        packagingRows.forEach((row, index) => {
+
+            const instruction = readField(
+                row,
+                ".fp-packaging-instruction",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            const responsible = readField(
+                row,
+                ".fp-packaging-responsible",
+                "Packaging Procedure",
+                index + 1
+            );
+
+            // Ignore completely empty rows.
+
+            if (!instruction && !responsible) {
+
+                return;
+            }
+
+            if (!instruction) {
+
+                throw new Error(
+                    `FP Page 5, Packaging Instruction ` +
+                    `Row ${index + 1}: Please enter ` +
+                    `the packaging instruction.`
+                );
+            }
+
+            packagingInstructions.push({
+
+                lineNo:
+                    packagingInstructions.length + 1,
+
+                instruction:
+                    instruction,
+
+                responsible:
+                    responsible || null
+
+            });
+
+        });
+
+        // ======================================
+        // 4. EQUIPMENT REQUIREMENTS
+        // ======================================
+
+        const equipment = [];
+
+        getRows("fpPackagingEquipmentBody")
+            .forEach((row, index) => {
+
+                const name = readField(
+                    row,
+                    ".fp-equipment-name",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                const condition = readField(
+                    row,
+                    ".fp-equipment-condition",
+                    "Equipment Requirements",
+                    index + 1
+                );
+
+                if (!name && !condition) {
+
+                    return;
+                }
+
+                if (!name || !condition) {
+
+                    throw new Error(
+                        `FP Page 5, Equipment Row ${index + 1}: ` +
+                        `Please enter the equipment name ` +
+                        `and required condition.`
+                    );
+                }
+
+                equipment.push({
+
+                    lineNo:
+                        equipment.length + 1,
+
+                    name:
+                        name,
+
+                    condition:
+                        condition
+
+                });
+
+            });
+
+        // ======================================
+        // 5. QC INSPECTION PARAMETERS
+        // ======================================
+
+        const qcParameters = [];
+
+        getRows("fpPackagingQcBody")
+            .forEach((row, index) => {
+
+                const parameter = readField(
+                    row,
+                    ".fp-qc-parameter",
+                    "QC Inspection Parameters",
+                    index + 1
+                );
+
+                if (!parameter) {
+
+                    return;
+                }
+
+                qcParameters.push({
+
+                    lineNo:
+                        qcParameters.length + 1,
+
+                    parameter:
+                        parameter
+
+                });
+
+            });
+
+        // ======================================
+        // RETURN FP PAGE 5 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 5,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                samplingInstructions:
+                    samplingInstructions,
+
+                technicalSpecifications:
+                    technicalSpecifications,
+
+                packagingInstructions:
+                    packagingInstructions,
+
+                equipment:
+                    equipment,
+
+                qcParameters:
+                    qcParameters
+
+            }
+
+        };
+    }
+        // ==========================================
+    // COLLECT SELECTED FORMAT PAGE 5 DATA
+    // ==========================================
+
+    function collectMrPage5Data() {
+
+        const format =
+            getMrFieldValue("mrFormat")
+                .toUpperCase();
+
+        switch (format) {
+
+            case "BM":
+
+                return collectBmPage5Data();
+
+            case "WSP":
+
+                return collectWspPage5Data();
+
+            case "LS":
+
+                return collectLsPage5Data();
+
+            case "FP":
+
+                return collectFpPage5Data();
+
+            default:
+
+                throw new Error(
+                    `Unsupported MR format for Page 5: ${format}`
+                );
+        }
+    }
+
+        // ==========================================
+    // COLLECT BM PAGE 6 DATA
+    // FINISHED PRODUCT YIELD AND FINAL DISPOSITION
+    // ==========================================
+
+    function collectBmPage6Data() {
+
+        const editor =
+            document.getElementById("bmPage6Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "BM Page 6 editor was not found."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ PERCENTAGE
+        // ======================================
+
+        function readPercentage(id, fieldName) {
+
+            const element =
+                document.getElementById(id);
+
+            if (!element) {
+
+                throw new Error(
+                    `BM Page 6: Field ${id} was not found.`
+                );
+            }
+
+            const value =
+                element.value.trim();
+
+            if (element.validity.badInput) {
+
+                throw new Error(
+                    `BM Page 6: ${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number =
+                Number(value);
+
+            if (!Number.isFinite(number) ||
+                number < 0 ||
+                number > 100 ||
+                !element.validity.valid) {
+
+                throw new Error(
+                    `BM Page 6: ${fieldName} must be ` +
+                    `between 0 and 100, with a maximum ` +
+                    `of two decimal places.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // 1. PROCESSING YIELD ACCEPTANCE LIMITS
+        // ======================================
+
+        const processingYieldMin =
+            readPercentage(
+                "bmProcessingYieldMin",
+                "Minimum Acceptable Processing Yield"
+            );
+
+        const processingYieldMax =
+            readPercentage(
+                "bmProcessingYieldMax",
+                "Maximum Acceptable Processing Yield"
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((processingYieldMin === null) !==
+            (processingYieldMax === null)) {
+
+            throw new Error(
+                "BM Page 6: Please complete both " +
+                "processing yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (processingYieldMin !== null &&
+            processingYieldMax !== null &&
+            processingYieldMin > processingYieldMax) {
+
+            throw new Error(
+                "BM Page 6: Minimum processing yield " +
+                "cannot exceed maximum processing yield."
+            );
+        }
+
+        // ======================================
+        // 2. PRIMARY PACKAGING YIELD LIMITS
+        // ======================================
+
+        const packagingYieldMin =
+            readPercentage(
+                "bmPackagingYieldMin",
+                "Minimum Acceptable Packaging Yield"
+            );
+
+        const packagingYieldMax =
+            readPercentage(
+                "bmPackagingYieldMax",
+                "Maximum Acceptable Packaging Yield"
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((packagingYieldMin === null) !==
+            (packagingYieldMax === null)) {
+
+            throw new Error(
+                "BM Page 6: Please complete both " +
+                "packaging yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (packagingYieldMin !== null &&
+            packagingYieldMax !== null &&
+            packagingYieldMin > packagingYieldMax) {
+
+            throw new Error(
+                "BM Page 6: Minimum packaging yield " +
+                "cannot exceed maximum packaging yield."
+            );
+        }
+
+        // ======================================
+        // RETURN BM PAGE 6 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 6,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingYield: {
+
+                    minimumPercentage:
+                        processingYieldMin,
+
+                    maximumPercentage:
+                        processingYieldMax
+
+                },
+
+                primaryPackagingYield: {
+
+                    minimumPercentage:
+                        packagingYieldMin,
+
+                    maximumPercentage:
+                        packagingYieldMax
+
+                }
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT WSP PAGE 6 DATA
+    // FINISHED PRODUCT YIELD AND FINAL DISPOSITION
+    // ==========================================
+
+    function collectWspPage6Data() {
+
+        const editor =
+            document.getElementById("wspPage6Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "WSP Page 6 editor was not found."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ PERCENTAGE
+        // ======================================
+
+        function readPercentage(id, fieldName) {
+
+            const element =
+                document.getElementById(id);
+
+            if (!element) {
+
+                throw new Error(
+                    `WSP Page 6: Field ${id} was not found.`
+                );
+            }
+
+            const value =
+                element.value.trim();
+
+            if (element.validity.badInput) {
+
+                throw new Error(
+                    `WSP Page 6: ${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number =
+                Number(value);
+
+            if (!Number.isFinite(number) ||
+                number < 0 ||
+                number > 100 ||
+                !element.validity.valid) {
+
+                throw new Error(
+                    `WSP Page 6: ${fieldName} must be ` +
+                    `between 0 and 100, with a maximum ` +
+                    `of two decimal places.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // 1. PROCESSING YIELD ACCEPTANCE LIMITS
+        // ======================================
+
+        const processingYieldMin =
+            readPercentage(
+                "wspProcessingYieldMin",
+                "Minimum Acceptable Processing Yield"
+            );
+
+        const processingYieldMax =
+            readPercentage(
+                "wspProcessingYieldMax",
+                "Maximum Acceptable Processing Yield"
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((processingYieldMin === null) !==
+            (processingYieldMax === null)) {
+
+            throw new Error(
+                "WSP Page 6: Please complete both " +
+                "processing yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (processingYieldMin !== null &&
+            processingYieldMax !== null &&
+            processingYieldMin > processingYieldMax) {
+
+            throw new Error(
+                "WSP Page 6: Minimum processing yield " +
+                "cannot exceed maximum processing yield."
+            );
+        }
+
+        // ======================================
+        // 2. PRIMARY PACKAGING YIELD LIMITS
+        // ======================================
+
+        const packagingYieldMin =
+            readPercentage(
+                "wspPackagingYieldMin",
+                "Minimum Acceptable Packaging Yield"
+            );
+
+        const packagingYieldMax =
+            readPercentage(
+                "wspPackagingYieldMax",
+                "Maximum Acceptable Packaging Yield"
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((packagingYieldMin === null) !==
+            (packagingYieldMax === null)) {
+
+            throw new Error(
+                "WSP Page 6: Please complete both " +
+                "packaging yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (packagingYieldMin !== null &&
+            packagingYieldMax !== null &&
+            packagingYieldMin > packagingYieldMax) {
+
+            throw new Error(
+                "WSP Page 6: Minimum packaging yield " +
+                "cannot exceed maximum packaging yield."
+            );
+        }
+
+        // ======================================
+        // RETURN WSP PAGE 6 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 6,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingYield: {
+
+                    minimumPercentage:
+                        processingYieldMin,
+
+                    maximumPercentage:
+                        processingYieldMax
+
+                },
+
+                primaryPackagingYield: {
+
+                    minimumPercentage:
+                        packagingYieldMin,
+
+                    maximumPercentage:
+                        packagingYieldMax
+
+                }
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT LS PAGE 6 DATA
+    // FINISHED PRODUCT YIELD AND FINAL DISPOSITION
+    // ==========================================
+
+    function collectLsPage6Data() {
+
+        const editor =
+            document.getElementById("lsPage6Editor");
+
+        if (!editor) {
+
+            throw new Error(
+                "LS Page 6 editor was not found."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ PERCENTAGE
+        // ======================================
+
+        function readPercentage(
+            id,
+            fieldName,
+            maximumAllowed = 100
+        ) {
+
+            const element =
+                document.getElementById(id);
+
+            if (!element) {
+
+                throw new Error(
+                    `LS Page 6: Field ${id} was not found.`
+                );
+            }
+
+            const value =
+                element.value.trim();
+
+            if (element.validity.badInput) {
+
+                throw new Error(
+                    `LS Page 6: ${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number =
+                Number(value);
+
+            if (!Number.isFinite(number) ||
+                number < 0 ||
+                number > maximumAllowed ||
+                !element.validity.valid) {
+
+                throw new Error(
+                    `LS Page 6: ${fieldName} must be ` +
+                    `between 0 and ${maximumAllowed}, ` +
+                    `with a maximum of two decimal places.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // 1. PROCESSING YIELD ACCEPTANCE LIMITS
+        // LS ALLOWS UP TO 101%
+        // ======================================
+
+        const processingYieldMin =
+            readPercentage(
+                "lsProcessingYieldMin",
+                "Minimum Acceptable Processing Yield",
+                101
+            );
+
+        const processingYieldMax =
+            readPercentage(
+                "lsProcessingYieldMax",
+                "Maximum Acceptable Processing Yield",
+                101
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((processingYieldMin === null) !==
+            (processingYieldMax === null)) {
+
+            throw new Error(
+                "LS Page 6: Please complete both " +
+                "processing yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (processingYieldMin !== null &&
+            processingYieldMax !== null &&
+            processingYieldMin > processingYieldMax) {
+
+            throw new Error(
+                "LS Page 6: Minimum processing yield " +
+                "cannot exceed maximum processing yield."
+            );
+        }
+
+        // ======================================
+        // 2. PRIMARY PACKAGING YIELD LIMITS
+        // MAXIMUM ALLOWED IS 100%
+        // ======================================
+
+        const packagingYieldMin =
+            readPercentage(
+                "lsPackagingYieldMin",
+                "Minimum Acceptable Packaging Yield",
+                100
+            );
+
+        const packagingYieldMax =
+            readPercentage(
+                "lsPackagingYieldMax",
+                "Maximum Acceptable Packaging Yield",
+                100
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((packagingYieldMin === null) !==
+            (packagingYieldMax === null)) {
+
+            throw new Error(
+                "LS Page 6: Please complete both " +
+                "packaging yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (packagingYieldMin !== null &&
+            packagingYieldMax !== null &&
+            packagingYieldMin > packagingYieldMax) {
+
+            throw new Error(
+                "LS Page 6: Minimum packaging yield " +
+                "cannot exceed maximum packaging yield."
+            );
+        }
+
+        // ======================================
+        // RETURN LS PAGE 6 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 6,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingYield: {
+
+                    minimumPercentage:
+                        processingYieldMin,
+
+                    maximumPercentage:
+                        processingYieldMax
+
+                },
+
+                primaryPackagingYield: {
+
+                    minimumPercentage:
+                        packagingYieldMin,
+
+                    maximumPercentage:
+                        packagingYieldMax
+
+                }
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT FP PAGE 6 DATA
+    // FINISHED PRODUCT YIELD AND FINAL DISPOSITION
+    // ==========================================
+
+    function collectFpPage6Data() {
+
+        const editor =
+            document.getElementById("fpPage6");
+
+        if (!editor) {
+
+            throw new Error(
+                "FP Page 6 editor was not found."
+            );
+        }
+
+        // ======================================
+        // LOCAL HELPER - READ PERCENTAGE
+        // ======================================
+
+        function readPercentage(id, fieldName) {
+
+            const element =
+                document.getElementById(id);
+
+            if (!element) {
+
+                throw new Error(
+                    `FP Page 6: Field ${id} was not found.`
+                );
+            }
+
+            const value =
+                element.value.trim();
+
+            if (element.validity.badInput) {
+
+                throw new Error(
+                    `FP Page 6: ${fieldName} must be a valid number.`
+                );
+            }
+
+            if (value === "") {
+
+                return null;
+            }
+
+            const number =
+                Number(value);
+
+            if (!Number.isFinite(number) ||
+                number < 0 ||
+                number > 100 ||
+                !element.validity.valid) {
+
+                throw new Error(
+                    `FP Page 6: ${fieldName} must be ` +
+                    `between 0 and 100, with a maximum ` +
+                    `of two decimal places.`
+                );
+            }
+
+            return number;
+        }
+
+        // ======================================
+        // 1. PROCESSING YIELD ACCEPTANCE LIMITS
+        // ======================================
+
+        const processingYieldMin =
+            readPercentage(
+                "fpMinProcessingYield",
+                "Minimum Acceptable Processing Yield"
+            );
+
+        const processingYieldMax =
+            readPercentage(
+                "fpMaxProcessingYield",
+                "Maximum Acceptable Processing Yield"
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((processingYieldMin === null) !==
+            (processingYieldMax === null)) {
+
+            throw new Error(
+                "FP Page 6: Please complete both " +
+                "processing yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (processingYieldMin !== null &&
+            processingYieldMax !== null &&
+            processingYieldMin > processingYieldMax) {
+
+            throw new Error(
+                "FP Page 6: Minimum processing yield " +
+                "cannot exceed maximum processing yield."
+            );
+        }
+
+        // ======================================
+        // 2. PRIMARY PACKAGING YIELD LIMITS
+        // ======================================
+
+        const packagingYieldMin =
+            readPercentage(
+                "fpMinPackagingYield",
+                "Minimum Acceptable Packaging Yield"
+            );
+
+        const packagingYieldMax =
+            readPercentage(
+                "fpMaxPackagingYield",
+                "Maximum Acceptable Packaging Yield"
+            );
+
+        // Validate incomplete acceptance range.
+
+        if ((packagingYieldMin === null) !==
+            (packagingYieldMax === null)) {
+
+            throw new Error(
+                "FP Page 6: Please complete both " +
+                "packaging yield acceptance limits."
+            );
+        }
+
+        // Validate minimum and maximum.
+
+        if (packagingYieldMin !== null &&
+            packagingYieldMax !== null &&
+            packagingYieldMin > packagingYieldMax) {
+
+            throw new Error(
+                "FP Page 6: Minimum packaging yield " +
+                "cannot exceed maximum packaging yield."
+            );
+        }
+
+        // ======================================
+        // RETURN FP PAGE 6 DATA
+        // ======================================
+
+        return {
+
+            pageNo: 6,
+
+            schemaVersion: 1,
+
+            pageData: {
+
+                processingYield: {
+
+                    minimumPercentage:
+                        processingYieldMin,
+
+                    maximumPercentage:
+                        processingYieldMax
+
+                },
+
+                primaryPackagingYield: {
+
+                    minimumPercentage:
+                        packagingYieldMin,
+
+                    maximumPercentage:
+                        packagingYieldMax
+
+                }
+
+            }
+
+        };
+    }
+
+        // ==========================================
+    // COLLECT SELECTED FORMAT PAGE 6 DATA
+    // ==========================================
+
+    function collectMrPage6Data() {
+
+        const format =
+            getMrFieldValue("mrFormat")
+                .toUpperCase();
+
+        switch (format) {
+
+            case "BM":
+
+                return collectBmPage6Data();
+
+            case "WSP":
+
+                return collectWspPage6Data();
+
+            case "LS":
+
+                return collectLsPage6Data();
+
+            case "FP":
+
+                return collectFpPage6Data();
+
+            default:
+
+                throw new Error(
+                    `Unsupported MR format for Page 6: ${format}`
+                );
+        }
+    }
+
+       // ==========================================
+    // COLLECT ALL MANUFACTURING RECORD PAGES
+    // ==========================================
+
+    function collectMrPages() {
+
+        const pages = [];
+
+        // ======================================
+        // COMMON PAGES
+        // ======================================
+
+        pages.push(collectMrPage1Data());
+
+        pages.push(collectMrPage2Data());
+
+        pages.push(collectMrPage3Data());
+
+        // ======================================
+        // FORMAT-SPECIFIC PAGES
+        // ======================================
+
+        pages.push(collectMrPage4Data());
+
+        pages.push(collectMrPage5Data());
+
+        pages.push(collectMrPage6Data());
+
+        // ======================================
+        // RETURN COMPLETE MR PAGE DATA
+        // ======================================
+
+        return pages;
+    }
+
+        // ==========================================
+    // TEMPORARY HEADER COLLECTION TEST
+    // ==========================================
+
+     // ==========================================
+    // TEMPORARY MR DATA COLLECTION TEST
+    // ==========================================
+
+      // ==========================================
+    // TEMPORARY MR DATA COLLECTION TEST
+    // HEADER + FORMULATION + PACKAGING
+    // ==========================================
+
+    function testMrHeader(isDraft = false) {
+
+        try {
+
+            // Collect header information.
+
+            const header = collectMrHeader();
+
+            const errors = validateMrHeader(
+                header,
+                isDraft
+            );
+
+            if (errors.length > 0) {
+
+                console.warn(
+                    "MR HEADER VALIDATION:",
+                    errors
+                );
+
+                alert(errors.join("\n"));
+
+                return;
+            }
+
+            // Collect Page 2 formulation materials.
+
+            const formulations =
+                collectMrFormulations(isDraft);
+
+            // Collect Page 5 packaging materials.
+
+            const packagingMaterials =
+                collectMrPackagingMaterials(isDraft);
+
+            // Build temporary MR payload.
+
+               // Collect template page data.
+
+    const pages = collectMrPages();
+
+    // Build MR payload.
+
+    const payload = {
+
+        ...header,
+
+        formulations: formulations,
+
+        packagingMaterials: packagingMaterials,
+
+        pages: pages
+
+    };
+
+    console.log(
+        "MR PAGE DATA:",
+        pages
+    );
+
+            // Display header.
+
+            console.log(
+                "MR HEADER DATA:",
+                header
+            );
+
+            // Display formulation materials.
+
+            console.log(
+                "MR FORMULATION DATA:",
+                formulations
+            );
+
+            console.table(formulations);
+
+            // Display packaging materials.
+
+            console.log(
+                "MR PACKAGING DATA:",
+                packagingMaterials
+            );
+
+            console.table(packagingMaterials);
+
+            // Display complete temporary payload.
+
+            console.log(
+                "MR PAYLOAD JSON:",
+                JSON.stringify(payload, null, 4)
+            );
+
+               alert(
+        "MR data validation passed.\n\n" +
+
+        "MR Number: " +
+        header.mrNo +
+
+        "\nMR Format: " +
+        header.templateType +
+
+        "\nFormulation Materials: " +
+        formulations.length +
+
+        "\nPackaging Materials: " +
+        packagingMaterials.length +
+
+        "\nPages Collected: " +
+        pages.length + " / 6" +
+
+        "\n\nMode: " +
+        (isDraft ? "SAVE DRAFT" : "SAVE MR MASTER") +
+
+        "\n\nCheck the browser console." +
+
+        "\nNo data has been saved to the database."
+    );
+
+        } catch (error) {
+
+            console.error(
+                "MR DATA COLLECTION ERROR:",
+                error
+            );
+
+            alert(error.message);
+        }
+    }
+
     // ==========================================
     // TEMPORARY ACTIONS
     // ==========================================
@@ -1334,23 +6479,25 @@
     }
 
 
-    function saveMrDraft() {
+       function saveMrDraft() {
 
-        alert("Draft saving will be implemented later.");
+        testMrHeader(true);
 
     }
 
 
     function saveMrMaster() {
 
-        alert("MR Master saving will be implemented later.");
+        testMrHeader(false);
 
     }
 
 
-    document.addEventListener("DOMContentLoaded", function () {
+      document.addEventListener("DOMContentLoaded", function () {
 
         changeMrFormat();
+
+        loadMrCustomers();
 
     });
 

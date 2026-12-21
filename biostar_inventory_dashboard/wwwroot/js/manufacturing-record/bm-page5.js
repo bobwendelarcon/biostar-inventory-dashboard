@@ -81,58 +81,27 @@ const bmPage5Defaults = {
 };
 
 
-// ======================================================
-// TEMPORARY SAMPLE PACKAGING MATERIALS
-// Replace with actual Material Master API later.
-// ======================================================
 
-const bmPackagingMaterialMaster = [
-    {
-        id: "PM-001",
-        name: "Thick Foil Bag",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 500, reserved: 100 },
-            "1": { onHand: 300, reserved: 50 }
-        }
-    },
-    {
-        id: "PM-002",
-        name: "20 kg Label",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 250, reserved: 50 },
-            "1": { onHand: 150, reserved: 30 }
-        }
-    },
-    {
-        id: "PM-003",
-        name: "PE Bag",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 100, reserved: 20 },
-            "1": { onHand: 50, reserved: 10 }
-        }
-    },
-    {
-        id: "PM-004",
-        name: "Kraft Bag",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 30, reserved: 10 },
-            "1": { onHand: 10, reserved: 5 }
-        }
-    },
-    {
-        id: "PM-005",
-        name: "Cable Tie",
-        uom: "pcs",
-        stock: {
-            "ALL": { onHand: 0, reserved: 0 },
-            "1": { onHand: 0, reserved: 0 }
-        }
-    }
-];
+let bmPackagingModalInstance = null;
+let bmPackagingTargetRow = null;
+
+let bmPackagingCurrentPage = 1;
+let bmPackagingTotalPages = 1;
+let bmPackagingItems = [];
+
+let bmPackagingSearchTimer = null;
+let bmPackagingRequestController = null;
+let bmPackagingRequestVersion = 0;
+
+let bmPackagingStockCache = new Map();
+let bmPackagingStockBranch = null;
+let bmPackagingStockLoaded = false;
+let bmPackagingStockLoading = false;
+let bmPackagingStockUpdatedAt = null;
+
+let bmPackagingStockController = null;
+let bmPackagingStockVersion = 0;
+
 
 
 // ======================================================
@@ -190,9 +159,13 @@ function renumberBmPage5Rows(bodyId) {
 }
 
 
+
 function removeBmPage5Row(button) {
 
     const row = button.closest("tr");
+
+    if (!row) return;
+
     const bodyId = row.parentElement.id;
 
     row.remove();
@@ -201,9 +174,10 @@ function removeBmPage5Row(button) {
 
     if (bodyId === "bmPackagingMaterialBody") {
 
-        refreshBmPackagingStock();
+        renderBmPackagingStock();
     }
 }
+
 
 
 // ======================================================
@@ -370,30 +344,19 @@ function addBmPackagingInstruction(
 // PACKAGING MATERIALS
 // ======================================================
 
+
 function addBmPackagingMaterial(
     materialId = "",
-    requiredQty = ""
+    requiredQty = "",
+    materialName = "",
+    materialCode = "",
+    uom = ""
 ) {
-
     const body = document.getElementById(
         "bmPackagingMaterialBody"
     );
 
     if (!body) return;
-
-    const options = bmPackagingMaterialMaster.map(material => {
-
-        const selected =
-            material.id === materialId ? "selected" : "";
-
-        return `
-            <option value="${bm5Escape(material.id)}"
-                    ${selected}>
-                ${bm5Escape(material.name)}
-            </option>
-        `;
-
-    }).join("");
 
     const row = document.createElement("tr");
 
@@ -401,17 +364,34 @@ function addBmPackagingMaterial(
         <td class="text-center text-muted"></td>
 
         <td>
-            <select
-                class="form-select form-select-sm bm-pm-material"
-                onchange="refreshBmPackagingStock()">
+            <input type="hidden"
+                   class="bm-pm-material"
+                   value="${bm5Escape(materialId)}" />
 
-                <option value="">
-                    Select Packaging Material
-                </option>
+            <input type="hidden"
+                   class="bm-pm-material-name"
+                   value="${bm5Escape(materialName)}" />
 
-                ${options}
+            <input type="hidden"
+                   class="bm-pm-material-code"
+                   value="${bm5Escape(materialCode)}" />
 
-            </select>
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm w-100 text-start"
+                    onclick="openBmPackagingMaterialModal(this)">
+
+                <div class="bm-pm-display-name">
+                    ${bm5Escape(
+        materialName || "Select Packaging Material"
+    )}
+                </div>
+
+                <div class="bm-pm-display-code small text-muted
+                    ${materialCode ? "" : "d-none"}">
+                    ${bm5Escape(materialCode)}
+                </div>
+
+            </button>
         </td>
 
         <td>
@@ -421,24 +401,25 @@ function addBmPackagingMaterial(
                    value="${bm5Escape(requiredQty)}"
                    class="form-control form-control-sm bm-pm-qty"
                    placeholder="0"
-                   oninput="refreshBmPackagingStock()" />
+                   oninput="renderBmPackagingStock()" />
         </td>
 
         <td>
             <input class="form-control form-control-sm bm-pm-uom"
-                   disabled />
+                   value="${bm5Escape(uom)}"
+                   readonly />
         </td>
 
         <td class="text-end bm-pm-onhand">—</td>
-
-        <td class="text-end bm-pm-reserved">—</td>
 
         <td class="text-end bm-pm-available">—</td>
 
         <td class="text-end bm-pm-shortage">—</td>
 
         <td class="text-center bm-pm-status">
-            <span class="badge bg-secondary">Pending</span>
+            <span class="badge bg-secondary">
+                Pending
+            </span>
         </td>
 
         <td class="text-center">
@@ -450,187 +431,915 @@ function addBmPackagingMaterial(
 
     renumberBmPage5Rows(body.id);
 
-    refreshBmPackagingStock();
+    renderBmPackagingStock();
+
+    return row;
 }
+
+
+
+async function loadBmPackagingWarehouses(
+    selectedBranchId = "BR1"
+) {
+    const select = document.getElementById(
+        "bmPackagingWarehouse"
+    );
+
+    if (!select) return;
+
+    select.disabled = true;
+
+    try {
+        const response = await fetch(
+            "/ManufacturingRecord/branches",
+            {
+                credentials: "same-origin",
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to load warehouses.");
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result)) {
+            throw new Error("Invalid warehouse response.");
+        }
+
+        const branches = result
+            .filter(x =>
+                x.is_deleted === false &&
+                x.branch_id &&
+                x.branch_name
+            )
+            .sort((a, b) =>
+                a.branch_name.localeCompare(b.branch_name)
+            );
+
+        select.innerHTML = "";
+
+        select.add(new Option(
+            "All Warehouses",
+            "ALL"
+        ));
+
+        branches.forEach(branch => {
+            select.add(new Option(
+                branch.branch_name,
+                branch.branch_id
+            ));
+        });
+
+        select.value = branches.some(
+            x => x.branch_id === selectedBranchId
+        )
+            ? selectedBranchId
+            : "ALL";
+
+        select.disabled = false;
+
+        await refreshBmPackagingStock(true);
+
+    } catch (error) {
+        console.error(error);
+
+        select.innerHTML =
+            '<option value="">Failed to load warehouses</option>';
+
+        document.getElementById(
+            "bmPackagingStockUpdated"
+        ).textContent = "Warehouse data unavailable.";
+    }
+}
+
+
+function openBmPackagingMaterialModal(button) {
+
+    bmPackagingTargetRow = button.closest("tr");
+
+    const modal = document.getElementById(
+        "bmPackagingMaterialModal"
+    );
+
+    if (!modal) return;
+
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+
+    bmPackagingModalInstance =
+        bootstrap.Modal.getOrCreateInstance(modal);
+
+    document.getElementById(
+        "bmPackagingMaterialKeyword"
+    ).value = "";
+
+    bmPackagingCurrentPage = 1;
+    bmPackagingTotalPages = 1;
+
+    bmPackagingModalInstance.show();
+
+    loadBmPackagingMaterials(1);
+}
+
+
+function scheduleBmPackagingMaterialSearch() {
+
+    clearTimeout(bmPackagingSearchTimer);
+
+    bmPackagingSearchTimer = setTimeout(() => {
+        loadBmPackagingMaterials(1);
+    }, 350);
+}
+
+
+async function loadBmPackagingMaterials(page = 1) {
+
+    clearTimeout(bmPackagingSearchTimer);
+
+    const keyword = document.getElementById(
+        "bmPackagingMaterialKeyword"
+    ).value.trim();
+
+    const body = document.getElementById(
+        "bmPackagingMaterialTableBody"
+    );
+
+    const previous = document.getElementById(
+        "bmPackagingMaterialPrevious"
+    );
+
+    const next = document.getElementById(
+        "bmPackagingMaterialNext"
+    );
+
+    const count = document.getElementById(
+        "bmPackagingMaterialRecordCount"
+    );
+
+    const requestVersion = ++bmPackagingRequestVersion;
+
+    if (bmPackagingRequestController) {
+        bmPackagingRequestController.abort();
+    }
+
+    bmPackagingRequestController =
+        new AbortController();
+
+    const signal =
+        bmPackagingRequestController.signal;
+
+    page = Math.max(1, page);
+
+    bmPackagingItems = [];
+
+    previous.disabled = true;
+    next.disabled = true;
+
+    count.textContent = "Loading materials...";
+
+    body.innerHTML = `
+        <tr>
+            <td colspan="6"
+                class="text-center py-4">
+
+                <div class="spinner-border spinner-border-sm
+                            text-primary me-2"></div>
+
+                Loading packaging materials...
+            </td>
+        </tr>
+    `;
+
+    try {
+
+        const params = new URLSearchParams({
+            search: keyword,
+            page: page,
+            categoryId: 1
+        });
+
+        const response = await fetch(
+            `/ManufacturingRecord/materials?${params}`,
+            {
+                credentials: "same-origin",
+                cache: "no-store",
+                signal: signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Failed to load packaging materials."
+            );
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result.data)) {
+            throw new Error("Invalid material response.");
+        }
+
+        await refreshBmPackagingStock();
+
+        if (requestVersion !== bmPackagingRequestVersion) {
+            return;
+        }
+
+        bmPackagingItems = result.data.filter(
+            x =>
+                x.is_active === true &&
+                Number(x.material_category_id) === 1
+        );
+
+        bmPackagingCurrentPage =
+            Number(result.page) || page;
+
+        bmPackagingTotalPages = Math.max(
+            1,
+            Math.ceil(
+                Number(result.total) /
+                (Number(result.pageSize) || 20)
+            )
+        );
+
+        renderBmPackagingMaterialResults();
+
+        count.textContent =
+            `${bmPackagingItems.length} selectable on this page` +
+            ` | ${result.total} total matches`;
+
+        document.getElementById(
+            "bmPackagingMaterialPageIndicator"
+        ).textContent =
+            `Page ${bmPackagingCurrentPage} of ` +
+            `${bmPackagingTotalPages}`;
+
+        previous.disabled =
+            bmPackagingCurrentPage <= 1;
+
+        next.disabled =
+            bmPackagingCurrentPage >= bmPackagingTotalPages;
+
+    } catch (error) {
+
+        if (
+            error.name === "AbortError" ||
+            requestVersion !== bmPackagingRequestVersion
+        ) {
+            return;
+        }
+
+        console.error(error);
+
+        count.textContent = "Unable to load materials.";
+
+        body.innerHTML = `
+            <tr>
+                <td colspan="6"
+                    class="text-center text-danger py-4">
+                    Failed to load packaging materials.
+                    Please try again.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+function renderBmPackagingMaterialResults() {
+
+    const body = document.getElementById(
+        "bmPackagingMaterialTableBody"
+    );
+
+    if (!body) return;
+
+    if (bmPackagingItems.length === 0) {
+
+        body.innerHTML = `
+            <tr>
+                <td colspan="6"
+                    class="text-center text-muted py-4">
+                    No packaging materials found.
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    body.innerHTML = bmPackagingItems.map(
+        (material, index) => {
+
+            const stock = bmPackagingStockCache.get(
+                Number(material.material_id)
+            );
+
+            let availableText = "—";
+            let availableClass = "text-muted";
+
+            let status = `
+                <span class="badge bg-secondary">
+                    Unknown
+                </span>
+            `;
+
+            if (bmPackagingStockLoading) {
+
+                status = `
+                    <span class="badge bg-secondary">
+                        Checking
+                    </span>
+                `;
+
+            } else if (stock && bmPackagingStockLoaded) {
+
+                availableText =
+                    stock.available.toFixed(3);
+
+                if (stock.available > 0) {
+
+                    availableClass = "text-success";
+
+                    status = `
+                        <span class="badge bg-success">
+                            In Stock
+                        </span>
+                    `;
+
+                } else {
+
+                    availableClass = "text-danger";
+
+                    status = `
+                        <span class="badge bg-danger">
+                            No Stock
+                        </span>
+                    `;
+                }
+            }
+
+            return `
+                <tr class="bm-pm-selectable"
+                    tabindex="0"
+                    onclick="confirmBmPackagingMaterial(${index})"
+                    onkeydown="
+                        if(event.key === 'Enter' ||
+                           event.key === ' ') {
+                            event.preventDefault();
+                            confirmBmPackagingMaterial(${index});
+                        }
+                    ">
+
+                    <td>
+                        ${bm5Escape(material.material_code)}
+                    </td>
+
+                    <td>
+                        ${bm5Escape(material.material_name)}
+
+                        <div class="small text-muted">
+                            ID: ${bm5Escape(material.material_id)}
+                        </div>
+                    </td>
+
+                    <td>
+                        ${bm5Escape(material.category_name)}
+
+                        <div class="small text-muted">
+                            ${bm5Escape(
+                material.subcategory_name
+            )}
+                        </div>
+                    </td>
+
+                    <td class="text-center">
+                        ${bm5Escape(material.uom)}
+                    </td>
+
+                    <td class="text-end ${availableClass}">
+                        ${availableText}
+                    </td>
+
+                    <td class="text-center">
+                        ${status}
+                    </td>
+
+                </tr>
+            `;
+        }
+    ).join("");
+}
+
+function confirmBmPackagingMaterial(index) {
+
+        const material = bmPackagingItems[index];
+        const row = bmPackagingTargetRow;
+
+        if (!material || !row || !row.isConnected) {
+            return;
+        }
+
+        const materialInput = row.querySelector(
+            ".bm-pm-material"
+        );
+
+        const qtyInput = row.querySelector(
+            ".bm-pm-qty"
+        );
+
+        const previousId = materialInput.value;
+
+        materialInput.value = material.material_id;
+
+        row.querySelector(
+            ".bm-pm-material-name"
+        ).value = material.material_name;
+
+        row.querySelector(
+            ".bm-pm-material-code"
+        ).value = material.material_code;
+
+        row.querySelector(
+            ".bm-pm-uom"
+        ).value = material.uom || "";
+
+        row.querySelector(
+            ".bm-pm-display-name"
+        ).textContent = material.material_name;
+
+        const codeDisplay = row.querySelector(
+            ".bm-pm-display-code"
+        );
+
+        codeDisplay.textContent = material.material_code;
+
+        codeDisplay.classList.remove("d-none");
+
+        if (previousId !== String(material.material_id)) {
+            qtyInput.value = "";
+        }
+
+        bmPackagingTargetRow = null;
+
+        const modal = document.getElementById(
+            "bmPackagingMaterialModal"
+        );
+
+        modal.addEventListener(
+            "hidden.bs.modal",
+            () => {
+                if (qtyInput.isConnected) {
+                    qtyInput.focus();
+                }
+            },
+            { once: true }
+        );
+
+        bmPackagingModalInstance.hide();
+
+    refreshBmPackagingStock(true);
+}
+
+
+
 
 
 // ======================================================
 // PACKAGING STOCK AVAILABILITY
 // ======================================================
 
-function refreshBmPackagingStock() {
-
-    const body = document.getElementById(
-        "bmPackagingMaterialBody"
-    );
+async function refreshBmPackagingStock(manualRefresh = false) {
 
     const warehouse = document.getElementById(
         "bmPackagingWarehouse"
     );
 
-    if (!body || !warehouse) return;
+    if (!warehouse) return;
 
-    const warehouseId = warehouse.value;
+    const branchId = warehouse.value;
+
+    if (!branchId) {
+        renderBmPackagingStock();
+        return;
+    }
+
+    const branchChanged =
+        bmPackagingStockBranch !== branchId;
+
+    const needsReload =
+        manualRefresh ||
+        branchChanged ||
+        (!bmPackagingStockLoaded &&
+            !bmPackagingStockLoading);
+
+    if (!needsReload) {
+        renderBmPackagingStock();
+        return;
+    }
+
+    const version = ++bmPackagingStockVersion;
+
+    if (bmPackagingStockController) {
+        bmPackagingStockController.abort();
+    }
+
+    bmPackagingStockController =
+        new AbortController();
+
+    bmPackagingStockBranch = branchId;
+    bmPackagingStockCache = new Map();
+    bmPackagingStockLoaded = false;
+    bmPackagingStockLoading = true;
+    bmPackagingStockUpdatedAt = null;
+
+    renderBmPackagingStock();
+
+    try {
+
+        const params = new URLSearchParams({
+            branchId: branchId,
+            categoryId: 1
+        });
+
+        const response = await fetch(
+            `/ManufacturingRecord/material-stock?${params}`,
+            {
+                method: "GET",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {
+                    "Accept": "application/json"
+                },
+                signal: bmPackagingStockController.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Failed to retrieve packaging stock."
+            );
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result.items)) {
+            throw new Error(
+                "Invalid packaging inventory response."
+            );
+        }
+
+        if (version !== bmPackagingStockVersion) {
+            return;
+        }
+
+        const stockMap = new Map();
+
+        result.items.forEach(item => {
+
+            const materialId = Number(item.materialId);
+
+            const onHand = item.onHandQuantity;
+            const available = item.availableQuantity;
+            const expired = item.expiredQuantity;
+
+            if (
+                !Number.isInteger(materialId) ||
+                materialId <= 0 ||
+                !Number.isFinite(onHand) ||
+                !Number.isFinite(available)
+            ) {
+                return;
+            }
+
+            stockMap.set(materialId, {
+                onHand: onHand,
+                available: Math.max(0, available),
+                expired: Number.isFinite(expired)
+                    ? expired
+                    : 0
+            });
+        });
+
+        bmPackagingStockCache = stockMap;
+        bmPackagingStockLoaded = true;
+        bmPackagingStockUpdatedAt = new Date();
+
+    } catch (error) {
+
+        if (
+            error.name === "AbortError" ||
+            version !== bmPackagingStockVersion
+        ) {
+            return;
+        }
+
+        console.error(
+            "BM packaging stock error:",
+            error
+        );
+
+        bmPackagingStockCache = new Map();
+        bmPackagingStockLoaded = false;
+        bmPackagingStockUpdatedAt = null;
+
+    } finally {
+
+        if (version === bmPackagingStockVersion) {
+
+            bmPackagingStockLoading = false;
+
+            renderBmPackagingStock();
+
+            if (bmPackagingItems.length > 0) {
+                renderBmPackagingMaterialResults();
+            }
+        }
+    }
+}
+
+
+function formatBmPackagingQuantity(value) {
+
+    return Number(value).toLocaleString("en-US", {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    });
+}
+
+function renderBmPackagingStock() {
+
+    const body = document.getElementById(
+        "bmPackagingMaterialBody"
+    );
+
+    if (!body) return;
 
     const rows = Array.from(body.rows);
 
     const requiredByMaterial = new Map();
+    const materialStatuses = new Map();
 
-    const countedMaterials = new Set();
-
-    let requiredCount = 0;
     let availableCount = 0;
     let insufficientCount = 0;
     let noStockCount = 0;
+    let unknownCount = 0;
 
-
-    // Combine duplicate material requirements.
+    // ==========================================
+    // COMBINE DUPLICATE MATERIAL REQUIREMENTS
+    // ==========================================
 
     rows.forEach(row => {
 
-        const materialId =
-            row.querySelector(".bm-pm-material").value;
-
-        const qty = Math.max(
-            0,
-            Number(row.querySelector(".bm-pm-qty").value) || 0
+        const materialId = Number(
+            row.querySelector(".bm-pm-material").value
         );
 
-        if (!materialId || qty <= 0) return;
+        const qty = Number(
+            row.querySelector(".bm-pm-qty").value
+        );
+
+        if (
+            !Number.isInteger(materialId) ||
+            materialId <= 0 ||
+            !Number.isFinite(qty) ||
+            qty <= 0
+        ) {
+            return;
+        }
 
         requiredByMaterial.set(
             materialId,
-            (requiredByMaterial.get(materialId) || 0) + qty
+            (requiredByMaterial.get(materialId) || 0)
+            + qty
         );
     });
 
 
-    // Evaluate stock per material.
+    // ==========================================
+    // EVALUATE EACH UNIQUE MATERIAL
+    // ==========================================
+
+    requiredByMaterial.forEach(
+        (requiredQty, materialId) => {
+
+            const stock =
+                bmPackagingStockCache.get(materialId);
+
+            let status = "UNKNOWN";
+
+            if (
+                !bmPackagingStockLoaded ||
+                bmPackagingStockLoading ||
+                !stock
+            ) {
+
+                unknownCount++;
+
+            } else if (stock.available <= 0) {
+
+                status = "NO_STOCK";
+                noStockCount++;
+
+            } else if (
+                requiredQty - stock.available > 0.000001
+            ) {
+
+                status = "INSUFFICIENT";
+                insufficientCount++;
+
+            } else {
+
+                status = "AVAILABLE";
+                availableCount++;
+            }
+
+            materialStatuses.set(
+                materialId,
+                status
+            );
+        }
+    );
+
+
+    // ==========================================
+    // UPDATE EACH MATERIAL ROW
+    // ==========================================
 
     rows.forEach(row => {
 
-        const materialId =
-            row.querySelector(".bm-pm-material").value;
-
-        const qty = Math.max(
-            0,
-            Number(row.querySelector(".bm-pm-qty").value) || 0
+        const materialId = Number(
+            row.querySelector(".bm-pm-material").value
         );
 
-        const material = bmPackagingMaterialMaster.find(
-            x => x.id === materialId
+        const qty = Number(
+            row.querySelector(".bm-pm-qty").value
         );
 
-        const uom = row.querySelector(".bm-pm-uom");
-        const onHandCell = row.querySelector(".bm-pm-onhand");
-        const reservedCell = row.querySelector(".bm-pm-reserved");
-        const availableCell = row.querySelector(".bm-pm-available");
-        const shortageCell = row.querySelector(".bm-pm-shortage");
-        const statusCell = row.querySelector(".bm-pm-status");
+        const onHandCell = row.querySelector(
+            ".bm-pm-onhand"
+        );
+
+        const availableCell = row.querySelector(
+            ".bm-pm-available"
+        );
+
+        const shortageCell = row.querySelector(
+            ".bm-pm-shortage"
+        );
+
+        const statusCell = row.querySelector(
+            ".bm-pm-status"
+        );
+
+        // Reset previous display.
 
         row.classList.remove(
             "table-warning",
             "table-danger"
         );
 
-        shortageCell.classList.remove("text-danger");
-
-        if (!material) {
-
-            uom.value = "";
-
-            onHandCell.textContent = "—";
-            reservedCell.textContent = "—";
-            availableCell.textContent = "—";
-            shortageCell.textContent = "—";
-
-            statusCell.innerHTML = `
-                <span class="badge bg-secondary">Pending</span>
-            `;
-
-            return;
-        }
-
-        const stock = material.stock[warehouseId];
-
-        uom.value = material.uom;
-
-        if (!stock) {
-
-            onHandCell.textContent = "—";
-            reservedCell.textContent = "—";
-            availableCell.textContent = "—";
-            shortageCell.textContent = "—";
-
-            statusCell.innerHTML = `
-                <span class="badge bg-secondary">Unknown</span>
-            `;
-
-            return;
-        }
-
-        const onHand = stock.onHand;
-        const reserved = stock.reserved;
-
-        const available = Math.max(
-            0,
-            onHand - reserved
+        availableCell.classList.remove(
+            "text-success",
+            "text-danger",
+            "text-warning"
         );
 
-        onHandCell.textContent = onHand.toFixed(3);
-        reservedCell.textContent = reserved.toFixed(3);
-        availableCell.textContent = available.toFixed(3);
+        shortageCell.classList.remove(
+            "text-danger",
+            "fw-bold"
+        );
 
-        if (qty <= 0) {
+        onHandCell.textContent = "—";
+        availableCell.textContent = "—";
+        shortageCell.textContent = "—";
 
-            shortageCell.textContent = "—";
+        shortageCell.removeAttribute("title");
+
+
+        // No material selected.
+
+        if (!materialId) {
 
             statusCell.innerHTML = `
-                <span class="badge bg-secondary">Pending</span>
+                <span class="badge bg-secondary">
+                    Pending
+                </span>
             `;
 
             return;
         }
+
+
+        // Inventory is currently loading.
+
+        if (bmPackagingStockLoading) {
+
+            statusCell.innerHTML = `
+                <span class="badge bg-secondary">
+                    Checking
+                </span>
+            `;
+
+            return;
+        }
+
+
+        const stock =
+            bmPackagingStockCache.get(materialId);
+
+
+        // Unknown stock must not be treated as zero.
+
+        if (!bmPackagingStockLoaded || !stock) {
+
+            statusCell.innerHTML = `
+                <span class="badge bg-secondary">
+                    Unknown
+                </span>
+            `;
+
+            return;
+        }
+
+
+        // Display actual stock quantities.
+
+        onHandCell.textContent =
+            formatBmPackagingQuantity(stock.onHand);
+
+        availableCell.textContent =
+            formatBmPackagingQuantity(stock.available);
+
+        availableCell.classList.add(
+            stock.available > 0
+                ? "text-success"
+                : "text-danger"
+        );
+
+
+        // Material selected but no required quantity.
+
+        if (!Number.isFinite(qty) || qty <= 0) {
+
+            statusCell.innerHTML = `
+                <span class="badge bg-secondary">
+                    Enter Qty
+                </span>
+            `;
+
+            return;
+        }
+
+
+        // Use combined required quantity for duplicates.
 
         const totalRequired =
             requiredByMaterial.get(materialId) || 0;
 
         const shortage = Math.max(
             0,
-            totalRequired - available
+            totalRequired - stock.available
         );
 
-        shortageCell.textContent = shortage.toFixed(3);
+        shortageCell.textContent =
+            formatBmPackagingQuantity(shortage);
 
-        const firstOccurrence =
-            !countedMaterials.has(materialId);
+        shortageCell.title =
+            "Combined required quantity: " +
+            formatBmPackagingQuantity(totalRequired);
 
-        if (firstOccurrence) {
 
-            requiredCount++;
+        const status =
+            materialStatuses.get(materialId);
 
-            countedMaterials.add(materialId);
-        }
 
-        if (available <= 0) {
-
-            if (firstOccurrence) noStockCount++;
+        if (status === "NO_STOCK") {
 
             row.classList.add("table-danger");
 
-            shortageCell.classList.add("text-danger");
+            shortageCell.classList.add(
+                "text-danger",
+                "fw-bold"
+            );
 
             statusCell.innerHTML = `
-                <span class="badge bg-danger">No Stock</span>
+                <span class="badge bg-danger">
+                    No Stock
+                </span>
             `;
 
-        } else if (shortage > 0.000001) {
-
-            if (firstOccurrence) insufficientCount++;
+        } else if (status === "INSUFFICIENT") {
 
             row.classList.add("table-warning");
 
-            shortageCell.classList.add("text-danger");
+            shortageCell.classList.add(
+                "text-danger",
+                "fw-bold"
+            );
 
             statusCell.innerHTML = `
                 <span class="badge bg-warning text-dark">
@@ -638,20 +1347,24 @@ function refreshBmPackagingStock() {
                 </span>
             `;
 
-        } else {
-
-            if (firstOccurrence) availableCount++;
+        } else if (status === "AVAILABLE") {
 
             statusCell.innerHTML = `
-                <span class="badge bg-success">Available</span>
+                <span class="badge bg-success">
+                    Available
+                </span>
             `;
         }
     });
 
 
+    // ==========================================
+    // UPDATE SUMMARY CARDS
+    // ==========================================
+
     document.getElementById(
         "bmPackagingRequiredCount"
-    ).textContent = requiredCount;
+    ).textContent = requiredByMaterial.size;
 
     document.getElementById(
         "bmPackagingAvailableCount"
@@ -666,6 +1379,10 @@ function refreshBmPackagingStock() {
     ).textContent = noStockCount;
 
 
+    // ==========================================
+    // SHORTAGE WARNING
+    // ==========================================
+
     const warning = document.getElementById(
         "bmPackagingShortageWarning"
     );
@@ -673,21 +1390,69 @@ function refreshBmPackagingStock() {
     const shortageCount =
         insufficientCount + noStockCount;
 
+    const messages = [];
+
+    if (shortageCount > 0) {
+
+        messages.push(
+            `${shortageCount} packaging material(s) ` +
+            `have insufficient usable stock.`
+        );
+    }
+
+    if (unknownCount > 0) {
+
+        messages.push(
+            bmPackagingStockLoading
+                ? `Checking stock for ${unknownCount} material(s).`
+                : `Stock availability could not be verified ` +
+                `for ${unknownCount} material(s).`
+        );
+    }
+
     warning.classList.toggle(
         "d-none",
-        shortageCount === 0
+        messages.length === 0
     );
 
-    warning.textContent =
-        `${shortageCount} packaging material(s) have insufficient usable stock. ` +
-        `You can still save this Manufacturing Record Master.`;
+    warning.textContent = messages.length > 0
+        ? messages.join(" ") +
+        " You can still save this Manufacturing Record Master."
+        : "";
 
 
-    document.getElementById(
+    // ==========================================
+    // STOCK UPDATE TIMESTAMP
+    // ==========================================
+
+    const stockUpdated = document.getElementById(
         "bmPackagingStockUpdated"
-    ).textContent =
-        "Sample stock recalculated: " +
-        new Date().toLocaleTimeString();
+    );
+
+    if (bmPackagingStockLoading) {
+
+        stockUpdated.textContent =
+            "Checking inventory availability...";
+
+    } else if (
+        bmPackagingStockLoaded &&
+        bmPackagingStockUpdatedAt
+    ) {
+
+        stockUpdated.textContent =
+            "Stock updated: " +
+            bmPackagingStockUpdatedAt.toLocaleString(
+                "en-US",
+                {
+                    timeZone: "Asia/Manila"
+                }
+            );
+
+    } else {
+
+        stockUpdated.textContent =
+            "Stock availability not verified.";
+    }
 }
 
 
@@ -832,15 +1597,17 @@ function initializeBmPage5() {
     });
 
 
+
     // Initial blank packaging material rows.
 
     addBmPackagingMaterial();
     addBmPackagingMaterial();
 
-
     initializeBmPackagingQc();
 
-    refreshBmPackagingStock();
+    // Load actual warehouses and inventory.
+    loadBmPackagingWarehouses();
+
 }
 
 

@@ -312,3 +312,77 @@ body {
 .main-content.sidebar-collapsed {
     margin-left: 76px !important;
 }
+
+
+/* =========================================
+   THEME TOGGLE BUTTON
+   ========================================= */
+
+.theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #475569;
+    font-size: 18px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+    .theme-toggle-btn:hover {
+        background-color: #e9edf2;
+    }
+
+/* =========================================
+   DARK MODE - INITIAL SHARED LAYOUT
+   ========================================= */
+
+html[data-bs-theme="dark"] body {
+    background-color: #131718;
+    color: #e8edef;
+}
+
+[data-bs-theme="dark"] .sidebar {
+    background-color: #131718;
+    border-right: 1px solid #303738;
+}
+
+[data-bs-theme="dark"] .main-content,
+[data-bs-theme="dark"] .content-wrapper,
+[data-bs-theme="dark"] .page-scroll-area {
+    background-color: #131718;
+    color: #e8edef;
+}
+
+[data-bs-theme="dark"] .top-header {
+    background-color: #131718;
+    border-bottom: 1px solid #303738;
+}
+
+[data-bs-theme="dark"] .theme-toggle-btn {
+    color: #e8edef;
+}
+
+    [data-bs-theme="dark"] .theme-toggle-btn:hover {
+        background-color: #303738;
+    }
+
+[data-bs-theme="dark"] .top-header .btn-light {
+    background-color: #191e20;
+    border-color: #303738;
+    color: #e8edef;
+}
+
+[data-bs-theme="dark"] .sidebar .nav-link {
+    color: #c3cccf;
+}
+
+    [data-bs-theme="dark"] .sidebar .nav-link:hover,
+    [data-bs-theme="dark"] .sidebar .nav-link.active {
+        background-color: #303738;
+        color: #ffffff;
+    }

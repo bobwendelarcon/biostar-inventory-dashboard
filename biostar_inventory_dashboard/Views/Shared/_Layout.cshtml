@@ -6,6 +6,21 @@
 <html>
 <head>
     <meta charset="utf-8" />
+    <script>
+        (function () {
+            let theme = "light";
+
+            try {
+                theme = localStorage.getItem("biostar-theme") === "dark"
+                    ? "dark"
+                    : "light";
+            } catch (e) {
+                // Use light mode if storage is unavailable.
+            }
+
+            document.documentElement.setAttribute("data-bs-theme", theme);
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Inventory Dashboard</title>
 
@@ -35,7 +50,19 @@
     @Html.Partial("_Sidebar")
 
     <div class="main-content">
-        <div class="top-header d-flex justify-content-end align-items-center px-3 px-md-4 py-2">
+        <div class="top-header d-flex justify-content-end align-items-center gap-3 px-3 px-md-4 py-2">
+
+            <button type="button"
+                    id="themeToggleBtn"
+                    class="theme-toggle-btn"
+                    title="Switch theme"
+                    aria-label="Switch theme">
+
+                <i id="themeToggleIcon"
+                   class="bi bi-moon-stars"></i>
+
+            </button>
+
             <div class="dropdown">
                 <button class="btn btn-light dropdown-toggle d-flex align-items-center gap-2"
                         type="button"
@@ -111,7 +138,8 @@
 
     <script src="~/js/mrs-notifications.js"
             asp-append-version="true"></script>
-
+    <script src="~/js/theme.js"
+            asp-append-version="true"></script>
 
 </body>
 </html>

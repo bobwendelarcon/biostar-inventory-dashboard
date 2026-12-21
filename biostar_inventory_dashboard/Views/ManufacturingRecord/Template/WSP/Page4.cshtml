@@ -861,10 +861,16 @@
 
             }
 
-            const materialName =
-                materialSelect.options[
-                    materialSelect.selectedIndex
-                ].textContent.trim();
+              const materialNameInput =
+        sourceRow.querySelector(".mr-material-name");
+
+    const materialCodeInput =
+        sourceRow.querySelector(".mr-material-code");
+
+    const materialName =
+        materialNameInput?.value.trim() ||
+        materialCodeInput?.value.trim() ||
+        materialId;
 
             rowNumber++;
 

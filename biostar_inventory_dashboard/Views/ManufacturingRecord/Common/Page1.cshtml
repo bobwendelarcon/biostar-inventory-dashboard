@@ -85,6 +85,7 @@
 
 <!-- PRODUCT SPECIFICATIONS -->
 
+
 <div class="mr-page1-section">
 
     <div class="mr-page1-title">
@@ -98,7 +99,7 @@
 
         <!-- BATCH SIZE -->
 
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-3 col-md-6">
 
             <label class="form-label" for="mrBatchSize">
                 Batch Size
@@ -107,30 +108,56 @@
             <input type="text"
                    id="mrBatchSize"
                    class="form-control"
-                   placeholder="e.g. 100 kg" />
+                   maxlength="100"
+                   placeholder="e.g. 200 KG" />
 
         </div>
 
 
         <!-- PACKAGING SIZE -->
 
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-3 col-md-6">
 
-            <label class="form-label" for="mrPackagingSize">
+            <label class="form-label"
+                   for="mrPackagingSize">
+
                 Packaging Size
+
             </label>
 
             <input type="text"
                    id="mrPackagingSize"
                    class="form-control"
-                   placeholder="e.g. 1 kg / pouch" />
+                   maxlength="100"
+                   placeholder="e.g. 1 KG / Bag" />
+
+        </div>
+
+
+        <!-- PLANNED PACKAGING QUANTITY -->
+
+        <div class="col-lg-3 col-md-6">
+
+            <label class="form-label"
+                   for="mrPackagingQuantity">
+
+                Planned Packaging Quantity
+
+            </label>
+
+            <input type="number"
+                   id="mrPackagingQuantity"
+                   class="form-control"
+                   min="1"
+                   step="1"
+                   placeholder="Enter quantity" />
 
         </div>
 
 
         <!-- STATION -->
 
-        <div class="col-lg-4 col-md-6">
+        <div class="col-lg-3 col-md-6">
 
             <label class="form-label" for="mrStation">
                 Station
@@ -139,6 +166,7 @@
             <input type="text"
                    id="mrStation"
                    class="form-control"
+                   maxlength="100"
                    placeholder="Enter station" />
 
         </div>
@@ -328,7 +356,6 @@
 
 
 <!-- SIGNATURE AREAS -->
-
 @* <div class="mr-page1-section mb-0">
 
     <div class="mr-page1-title mb-1">

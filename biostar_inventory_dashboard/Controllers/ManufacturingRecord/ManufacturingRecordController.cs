@@ -274,8 +274,99 @@ namespace biostar_inventory_dashboard.Controllers.ManufacturingRecord
 
 
         // =====================================================
+        // MATERIAL MASTER LOOKUP
+        // =====================================================
+
+
+        [HttpGet("ManufacturingRecord/materials")]
+        [ResponseCache(
+            NoStore = true,
+            Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetMaterials(
+            string? search = null,
+            int? categoryId = null,
+            int? subCategoryId = null,
+            int page = 1,
+            int? excludeCategoryId = null)
+        {
+            try
+            {
+                var result = await _apiService.GetMaterialsAsync(
+                    page: Math.Max(1, page),
+                    pageSize: 20,
+                    search: search,
+                    categoryId: categoryId,
+                    subCategoryId: subCategoryId,
+                    status: true,
+                    excludeCategoryId: excludeCategoryId
+                );
+
+                return Content(result, "application/json");
+            }
+            catch (Exception ex)
+            {
+                return HandleApiError(
+                    ex,
+                    "Failed to load materials.");
+            }
+        }
+
+
+
+        // =====================================================
+        // MR RAW MATERIAL STOCK AVAILABILITY
+        // =====================================================
+
+        [HttpGet("ManufacturingRecord/material-stock")]
+        [ResponseCache(
+            NoStore = true,
+            Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetMaterialStock(
+            string? search = null,
+            string? branchId = null,
+            int? categoryId = null,
+            int? subCategoryId = null)
+        {
+            try
+            {
+                var selectedBranch =
+                    branchId?.Trim() ?? "";
+
+                // Empty branch means all warehouses.
+                if (string.Equals(
+                    selectedBranch,
+                    "ALL",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedBranch = "";
+                }
+
+                var result = await _apiService
+                    .GetConsolidatedRawMaterialInventoryAsync(
+                        search: search?.Trim() ?? "",
+                        branchId: selectedBranch,
+                        categoryId: categoryId,
+                        subCategoryId: subCategoryId
+                    );
+
+                return Content(
+                    result,
+                    "application/json");
+            }
+            catch (Exception ex)
+            {
+                return HandleApiError(
+                    ex,
+                    "Unable to load raw material stock availability.");
+            }
+        }
+
+
+
+        // =====================================================
         // GET CUSTOMERS
         // =====================================================
+
 
 
         [HttpGet("ManufacturingRecord/customers")]
@@ -289,6 +380,8 @@ namespace biostar_inventory_dashboard.Controllers.ManufacturingRecord
 
                 var customers = document.RootElement
                     .EnumerateArray()
+
+                    // Active customers only
                     .Where(partner =>
                         partner.GetProperty("partner_type")
                             .GetString() == "CUSTOMER"
@@ -296,6 +389,8 @@ namespace biostar_inventory_dashboard.Controllers.ManufacturingRecord
                         partner.GetProperty("is_deleted")
                             .GetBoolean() == false
                     )
+
+                    // Return only required information
                     .Select(partner => new
                     {
                         partner_id = partner
@@ -304,9 +399,29 @@ namespace biostar_inventory_dashboard.Controllers.ManufacturingRecord
 
                         partner_name = partner
                             .GetProperty("partner_name")
-                            .GetString()
+                            .GetString(),
+
+                        region = partner.TryGetProperty(
+                            "region", out var region)
+                            ? region.GetString() ?? ""
+                            : "",
+
+                        agent_id = partner.TryGetProperty(
+                            "agent_id", out var agentId)
+                            ? agentId.GetString() ?? ""
+                            : "",
+
+                        agent_name = partner.TryGetProperty(
+                            "agent_name", out var agentName)
+                            ? agentName.GetString() ?? ""
+                            : ""
                     })
+
+                    // Sort customers alphabetically
                     .OrderBy(partner => partner.partner_name)
+                    .ThenBy(partner => partner.agent_name)
+                    .ThenBy(partner => partner.partner_id)
+
                     .ToList();
 
                 return Json(customers);
@@ -319,6 +434,7 @@ namespace biostar_inventory_dashboard.Controllers.ManufacturingRecord
                 );
             }
         }
+
 
 
 
